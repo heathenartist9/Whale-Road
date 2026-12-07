@@ -110,6 +110,12 @@
   }
   #hud-right button span { font-size: 9px; letter-spacing: 0.14em; opacity: 0.65; font-weight: 700; }
   #hud-right button strong { font-size: 12px; letter-spacing: 0.06em; font-weight: 800; }
+  #crab-flag {
+    position: absolute; left: 50%; top: calc(8px + env(safe-area-inset-top));
+    transform: translateX(-50%);
+    background: #e25b2a; color: #fff; font-weight: 800; letter-spacing: 0.18em;
+    text-transform: uppercase; padding: 7px 14px; pointer-events: none;
+  }
   #objective {
     position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top));
     text-align: left; max-width: 280px;
@@ -240,6 +246,7 @@
       <div id="hud-meta"><span id="hud-bat">100%</span> · <span id="hud-range">— mi</span> · <span id="hud-credits">0 cr</span></div>
     </div>
   </div>
+  <div id="crab-flag" hidden>Crab walk</div>
   <div id="objective">
     <div id="obj-title">Red Bluff</div>
     <div id="obj-detail">Explore, or open Menu for work</div>

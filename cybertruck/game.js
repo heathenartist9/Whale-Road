@@ -205,6 +205,7 @@ function saveGame() {
   save.pos = { x: veh.x, z: veh.z, yaw: veh.yaw };
   save.mode = veh.mode;
   save.ride = veh.ride;
+  save.crab = false;
   save.battery = clamp(save.battery, 0, batteryMax());
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
@@ -449,7 +450,8 @@ function onOrient(e) {
   if (raw == null || Number.isNaN(raw)) return;
   lastTiltRaw = raw;
   if (tiltZero == null) tiltZero = raw;
-  tiltSteer = clamp((raw - tiltZero) / 26, -1, 1);
+  // Positive device tilt is the right side down. Steer is positive for a left turn.
+  tiltSteer = clamp(-(raw - tiltZero) / 26, -1, 1);
 }
 
 function ixToWorld(ix) { return -HALF + (ix / (N - 1)) * SIZE; }
@@ -1254,11 +1256,25 @@ function wheelWorld(lx, lz) {
 }
 
 function desiredSteer() {
+  // Positive steer is a left turn: it increases yaw, and yaw swings the nose
+  // toward screen-left in the chase camera.
   if (touching) return touchSteer;
-  if (held.ArrowLeft || held.KeyA) return -1;
-  if (held.ArrowRight || held.KeyD) return 1;
+  if (held.ArrowLeft || held.KeyA) return 1;
+  if (held.ArrowRight || held.KeyD) return -1;
   if (save.settings.tilt && screen === "drive") return tiltSteer;
   return 0;
+}
+
+function rearSteerAngle(front, speed) {
+  if (veh.crab) return front;
+  const mph = Math.abs(speed) * 2.2369362920544;
+  const sign = Math.sign(front);
+  if (!sign) return 0;
+  const opp = Math.min((10 * Math.PI) / 180, Math.abs(front) * 0.45);
+  const same = Math.min((3.5 * Math.PI) / 180, Math.abs(front) * 0.16);
+  const counter = 1 - smoothstep(10, 30, mph);
+  const inPhase = smoothstep(30, 55, mph);
+  return sign * (-opp * counter + same * inPhase);
 }
 
 function step(dt) {
@@ -1271,8 +1287,7 @@ function step(dt) {
   const motor = motorSpec();
   const mass = 3000 * veh.massMul;
   const frontAngle = veh.steer * (veh.crab ? 0.52 : 0.42);
-  const rearFade = clamp(1 - (Math.abs(veh.speed) - 5) / 16, 0, 1);
-  const rearAngle = veh.crab ? frontAngle : -frontAngle * 0.62 * rearFade;
+  const rearAngle = rearSteerAngle(frontAngle, veh.speed);
   veh.frontAngle = frontAngle;
   veh.rearAngle = rearAngle;
   veh.throttle = !!throttle && !veh.pinned;
@@ -1874,6 +1889,7 @@ function updateHUD() {
   setText($("btn-cam").querySelector("strong"), CAM_LABEL[camMode]);
   setText($("btn-crab").querySelector("strong"), veh.crab ? "On" : "Off");
   $("btn-crab").classList.toggle("on", veh.crab);
+  $("crab-flag").hidden = !veh.crab;
   setText($("btn-lights").querySelector("strong"), lampMode === "auto" ? "Auto" : lampMode === "on" ? "On" : "Off");
   document.body.dataset.cam = camMode;
   if (guide.on && screen === "drive") {
@@ -2064,18 +2080,21 @@ function bindUI() {
   bindPedal($("pedal-gas"), (v) => { gasOn = v; });
   bindPedal($("pedal-brake"), (v) => { brakeOn = v; });
   const zone = $("steer-zone");
-  let steerOrigin = 0;
+  const steerFromX = (clientX) => {
+    const wheel = $("wheel").getBoundingClientRect();
+    const center = wheel.left + wheel.width / 2;
+    return clamp((center - clientX) / 70, -1, 1);
+  };
   zone.addEventListener("pointerdown", (e) => {
     steerPointer = e.pointerId;
     touching = true;
-    steerOrigin = e.clientX;
-    touchSteer = 0;
+    touchSteer = steerFromX(e.clientX);
     zone.setPointerCapture(e.pointerId);
     ensureAudio();
   });
   zone.addEventListener("pointermove", (e) => {
     if (e.pointerId !== steerPointer) return;
-    touchSteer = clamp((e.clientX - steerOrigin) / 90, -1, 1);
+    touchSteer = steerFromX(e.clientX);
   });
   const endSteer = (e) => {
     if (e.pointerId !== steerPointer) return;
@@ -2302,6 +2321,9 @@ function boot() {
   barLight.position.set(0, 2.0, -0.2);
   truck.body.add(barLight);
 
+  const crabWasOn = save.crab === true;
+  save.crab = false;
+  veh.crab = false;
   if (save.pos && Number.isFinite(save.pos.x)) {
     parkAt(save.pos.x, save.pos.z, save.pos.yaw || 0);
     if (WATER_Y - sample(veh.x, veh.z) > 1.1) parkAt(SPAWN.x, SPAWN.z, SPAWN.yaw);
@@ -2312,6 +2334,7 @@ function boot() {
   bindUI();
   renderTitle();
   setObj("Red Bluff", "Explore, or open Menu for work");
+  if (crabWasOn) saveGame();
   if (save.settings.tilt) {
     window.addEventListener("deviceorientation", onOrient);
   }
@@ -2327,6 +2350,11 @@ function boot() {
     get y() { return veh.y; },
     get speed() { return veh.speed; },
     get yaw() { return veh.yaw; },
+    get steer() { return veh.steer; },
+    get front() { return veh.frontAngle; },
+    get rear() { return veh.rearAngle; },
+    get crab() { return veh.crab; },
+    get mph() { return Math.abs(veh.speed) * 2.2369362920544; },
     get screen() { return screen; },
     get mission() { return mission.id; },
     get credits() { return save.credits; },
@@ -2351,7 +2379,7 @@ function boot() {
     updateHUD();
     updateAudio();
     const wheel = $("wheel");
-    wheel.style.transform = `rotate(${veh.steer * 70}deg)`;
+    wheel.style.transform = `rotate(${-veh.steer * 70}deg)`;
     if (screen === "drive" && now - lastSave > 8000) {
       lastSave = now;
       saveGame();

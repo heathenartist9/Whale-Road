@@ -1,4 +1,4 @@
-const CACHE = "cybertruck-sim-v1";
+const CACHE = "cybertruck-sim-v2";
 const ASSETS = [
   "./",
   "./index.html",
