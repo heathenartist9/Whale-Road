@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#101316">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cybertruck">
+<title>Cybertruck Simulator</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<style>
+  :root {
+    --steel: #d5dbe2;
+    --dirt: #e25b2a;
+    --ink: #101316;
+    --panel: rgba(10, 12, 14, 0.94);
+    --line: #343c44;
+    --good: #8fd6a6;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #1a2430;
+    color: var(--steel);
+    font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #vignette {
+    position: absolute; inset: 0; pointer-events: none; z-index: 1;
+    background: radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,.22) 100%);
+  }
+  button, input { font-family: inherit; color: inherit; }
+  button {
+    background: #1b2228;
+    color: var(--steel);
+    border: 1px solid #3c4650;
+    min-height: 44px;
+    padding: 8px 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button:active, button.hot, button.on { background: #3a2a24; border-color: var(--dirt); color: #fff; }
+  button:focus-visible { outline: 2px solid var(--dirt); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  #loading, #err, #rotate-hint {
+    position: absolute; z-index: 9; left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(8,10,12,.92);
+    padding: 16px 18px;
+    text-align: center;
+    max-width: min(560px, 92vw);
+  }
+  #err { white-space: pre-wrap; color: #ffb4a8; font-size: 12px; z-index: 10; }
+  #rotate-hint { display: none; z-index: 11; }
+  #title {
+    position: absolute; z-index: 4; left: 16px; top: 14px; max-width: min(340px, 46vw);
+    text-shadow: 0 2px 10px rgba(0,0,0,.65);
+  }
+  #title h1 {
+    margin: 0 0 4px;
+    font-size: 28px;
+    line-height: 0.95;
+    letter-spacing: 0.12em;
+    font-weight: 800;
+  }
+  #title h1 span { color: var(--dirt); }
+  .kicker { margin: 0 0 6px; letter-spacing: 0.16em; font-size: 11px; text-transform: uppercase; color: #f0c9a0; }
+  .tag, .stat, .hintline { margin: 6px 0; font-size: 14px; color: #d5dde4; }
+  .accent { width: 72px; height: 3px; background: var(--dirt); margin: 8px 0; }
+  #title-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; pointer-events: auto; }
+  #title-actions button { pointer-events: auto; min-width: 108px; }
+  #title p { pointer-events: none; }
+  #hud { display: none; position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  body.s-drive #hud { display: block; }
+  #hud-left {
+    position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(8px + env(safe-area-inset-top));
+    display: flex; align-items: flex-end; gap: 10px;
+  }
+  #speed {
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 34px; font-weight: 700; line-height: 0.9; color: #f7fafc;
+  }
+  #speed-unit, #hud-gear { font-size: 11px; letter-spacing: 0.14em; opacity: 0.8; margin-bottom: 4px; }
+  #battery {
+    width: 116px; height: 10px; border: 1px solid #aeb6be; position: relative; margin-bottom: 6px;
+  }
+  #battery-fill { height: 100%; width: 100%; background: var(--good); }
+  #battery.mid #battery-fill { background: #e0b15a; }
+  #battery.low #battery-fill { background: var(--dirt); }
+  #battery.charge #battery-fill { background: #8ec8ff; }
+  #hud-meta { font-size: 12px; letter-spacing: 0.06em; color: #d5dde4; }
+  #hud-right {
+    position: absolute; right: calc(8px + env(safe-area-inset-right)); top: calc(6px + env(safe-area-inset-top));
+    display: flex; gap: 5px; pointer-events: auto; flex-wrap: nowrap; justify-content: flex-end;
+  }
+  #hud-right button {
+    min-height: 44px; min-width: 56px; padding: 3px 6px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  }
+  #hud-right button span { font-size: 9px; letter-spacing: 0.14em; opacity: 0.65; font-weight: 700; }
+  #hud-right button strong { font-size: 12px; letter-spacing: 0.06em; font-weight: 800; }
+  #objective {
+    position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top));
+    text-align: left; max-width: 280px;
+  }
+  #obj-title { font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 800; }
+  #obj-title.big { font-size: 40px; letter-spacing: 0.16em; }
+  #obj-detail { font-size: 12px; color: #f0c9a0; }
+  #arrow-wrap {
+    position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(92px + env(safe-area-inset-top));
+    display: flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: 0.08em;
+  }
+  #arrow {
+    width: 0; height: 0;
+    border-left: 7px solid transparent; border-right: 7px solid transparent;
+    border-bottom: 13px solid #ffb020;
+    transform-origin: 50% 60%;
+  }
+  #toast {
+    position: absolute; left: 50%; top: 78px; transform: translateX(-50%) translateY(-6px);
+    background: rgba(8,10,12,.9); color: #fff; padding: 8px 14px; opacity: 0;
+    transition: opacity .2s, transform .2s; z-index: 7; pointer-events: none;
+    letter-spacing: 0.04em; text-align: center; max-width: 86vw;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .popup {
+    position: absolute; left: 50%; top: 46%; z-index: 8; pointer-events: none;
+    color: #f0c14a; font-size: 28px; font-weight: 800; letter-spacing: 0.08em;
+    text-shadow: 0 2px 8px #000; animation: pop 1.25s ease forwards;
+  }
+  @keyframes pop {
+    0% { opacity: 0; transform: translate(-50%, 8px); }
+    18% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -40px); }
+  }
+  #controls { display: none; position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+  body.s-drive #controls { display: block; }
+  #steer-zone {
+    position: absolute; left: 0; top: 64px; bottom: 0; width: 42%;
+    pointer-events: auto; touch-action: none;
+  }
+  #wheel {
+    position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: calc(16px + env(safe-area-inset-bottom));
+    width: 118px; height: 118px; border-radius: 50%;
+    border: 10px solid #c5ccd3; box-shadow: inset 0 0 0 8px #1a1e22, 0 8px 18px rgba(0,0,0,.45);
+    pointer-events: none;
+  }
+  #wheel i {
+    position: absolute; left: 50%; top: 8px; width: 8px; height: 26px; margin-left: -4px;
+    background: var(--dirt);
+  }
+  #pedals {
+    position: absolute; right: calc(12px + env(safe-area-inset-right));
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: 128px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto;
+  }
+  #pedal-brake { height: 64px; background: #3a2422; }
+  #pedal-gas { height: 96px; background: #1d3336; font-size: 16px; }
+  #cluster {
+    display: none; position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom));
+    transform: translateX(-50%); width: 230px; background: #070809; border: 2px solid #2c343c;
+    padding: 6px 10px 8px; text-align: center; pointer-events: none;
+  }
+  body.s-drive[data-cam="cockpit"] #cluster { display: block; }
+  body.s-drive[data-cam="cockpit"] #hud-left { visibility: hidden; }
+  #cluster-speed {
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 40px; line-height: 0.9; color: #d7ffe8;
+  }
+  #cluster-meta { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: 0.12em; color: #9eb0b8; margin-top: 2px; }
+  .panel {
+    position: absolute; z-index: 6; top: 10px; right: 10px; bottom: 10px;
+    width: min(400px, 48vw); overflow: auto; background: var(--panel);
+    border: 1px solid var(--line); padding: 12px 14px 18px;
+    box-shadow: -10px 0 30px rgba(0,0,0,.35);
+    -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  }
+  .panel.narrow {
+    left: 50%; right: auto; width: min(360px, 88vw); transform: translateX(-50%);
+    top: 16px; bottom: auto; max-height: calc(100% - 32px);
+  }
+  .panel h2 { margin: 0 0 8px; letter-spacing: 0.14em; font-size: 16px; }
+  .panel p, .mission small, .up small { display: block; font-weight: 500; letter-spacing: 0; text-transform: none; color: #b7c2ca; font-size: 12px; margin-top: 2px; }
+  .panel button, .mission, .up { width: 100%; margin: 6px 0; text-align: left; }
+  .mission, .up { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .mission b, .up b { font-size: 12px; letter-spacing: 0.08em; }
+  .price { color: #f0c14a; white-space: nowrap; }
+  .owned { color: var(--good); }
+  .seg { display: flex; gap: 6px; margin: 6px 0 10px; }
+  .seg button { flex: 1; min-width: 0; }
+  label.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; letter-spacing: 0.06em; }
+  input[type="range"] { width: 140px; touch-action: pan-x; }
+  @media (orientation: portrait) and (max-width: 900px) {
+    #rotate-hint { display: block; }
+    #title, #hud, #controls, .panel { display: none !important; }
+  }
+</style>
+</head>
+<body class="s-title" data-cam="chase">
+<canvas id="view"></canvas>
+<div id="vignette"></div>
+<div id="loading">Starting the truck…</div>
+<div id="err" hidden></div>
+<div id="rotate-hint">Rotate your phone sideways.<br>Lake Texoma is that way.</div>
+
+<div id="title">
+  <p class="kicker">Lake Texoma · Southern Oklahoma</p>
+  <h1>CYBERTRUCK<br><span>SIMULATOR</span></h1>
+  <div class="accent"></div>
+  <p class="tag">Ready when you are, Roger.</p>
+  <p class="stat" id="title-stat"></p>
+  <p class="hintline">Steer on the left. Gas and brake on the right. Keyboard: WASD, C camera, M mode, R ride, X crab, L lights.</p>
+  <div id="title-actions">
+    <button type="button" id="btn-drive">Drive</button>
+    <button type="button" id="btn-garage">Garage</button>
+    <button type="button" id="btn-missions">Missions</button>
+    <button type="button" id="btn-settings">Settings</button>
+  </div>
+</div>
+
+<div id="hud">
+  <div id="hud-left">
+    <div>
+      <div id="speed">0</div>
+      <div id="speed-unit">MPH <span id="hud-gear">F</span></div>
+    </div>
+    <div>
+      <div id="battery"><div id="battery-fill"></div></div>
+      <div id="hud-meta"><span id="hud-bat">100%</span> · <span id="hud-range">— mi</span> · <span id="hud-credits">0 cr</span></div>
+    </div>
+  </div>
+  <div id="objective">
+    <div id="obj-title">Red Bluff</div>
+    <div id="obj-detail">Explore, or open Menu for work</div>
+  </div>
+  <div id="arrow-wrap" hidden><div id="arrow"></div><span id="arrow-dist"></span></div>
+  <div id="hud-right">
+    <button type="button" id="btn-cam"><span>Cam</span><strong>Chase</strong></button>
+    <button type="button" id="btn-mode"><span>Mode</span><strong>Chill</strong></button>
+    <button type="button" id="btn-ride"><span>Ride</span><strong>Med</strong></button>
+    <button type="button" id="btn-crab"><span>Crab</span><strong>Off</strong></button>
+    <button type="button" id="btn-lights"><span>Lamps</span><strong>Auto</strong></button>
+    <button type="button" id="btn-menu"><span> </span><strong>Menu</strong></button>
+  </div>
+</div>
+
+<div id="controls">
+  <div id="steer-zone"><div id="wheel"><i id="wheel-grip"></i></div></div>
+  <div id="pedals">
+    <button type="button" id="pedal-brake">Brake</button>
+    <button type="button" id="pedal-gas">Gas</button>
+  </div>
+  <div id="cluster">
+    <div id="cluster-speed">0</div>
+    <div id="cluster-meta"><span id="cluster-mode">CHILL</span><span id="cluster-bat">100%</span></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div id="panel-pause" class="panel narrow" hidden>
+  <h2>Paused</h2>
+  <p id="pause-stat"></p>
+  <button type="button" id="btn-resume">Resume</button>
+  <button type="button" id="btn-open-missions">Missions</button>
+  <button type="button" id="btn-open-garage">Garage</button>
+  <button type="button" id="btn-open-settings">Settings</button>
+  <button type="button" id="btn-retry" hidden>Retry mission</button>
+  <button type="button" id="btn-abandon" hidden>Abandon mission</button>
+  <button type="button" id="btn-reset-town">Reset to town</button>
+  <button type="button" id="btn-title">Title</button>
+</div>
+
+<div id="panel-missions" class="panel" hidden>
+  <h2>Work around Red Bluff</h2>
+  <div id="missions-body"></div>
+  <button type="button" id="missions-back">Back</button>
+</div>
+
+<div id="panel-garage" class="panel" hidden>
+  <h2>Garage</h2>
+  <p id="garage-credits"></p>
+  <div id="garage-body"></div>
+  <button type="button" id="garage-back">Back</button>
+</div>
+
+<div id="panel-settings" class="panel" hidden>
+  <h2>Settings</h2>
+  <div id="settings-body"></div>
+  <button type="button" id="settings-back">Back</button>
+</div>
+
+<script>
+window.addEventListener('error', (e) => {
+  const n = document.getElementById('err');
+  if (!n) return;
+  n.hidden = false;
+  n.textContent = e.message || 'Something broke';
+  const l = document.getElementById('loading');
+  if (l) l.hidden = true;
+});
+</script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
