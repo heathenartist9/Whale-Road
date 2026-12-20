@@ -129,7 +129,8 @@
   function render() {
     const node = STORY.nodes[state.nodeId];
     if (!node) return;
-    window.SagaArt.paint(els.art, node.scene || state.nodeId);
+    const sceneId = node.scene || state.nodeId;
+    window.SagaArt.paint(els.art, sceneId);
     els.kicker.textContent = node.kicker || "";
     els.heading.textContent = node.title || "";
     els.prose.innerHTML = (node.paragraphs || [])
@@ -164,10 +165,16 @@
         btn.addEventListener("click", () => choose(choice));
         els.choices.appendChild(btn);
       });
+      window.SagaArt.preload(
+        choices.map((choice) => {
+          const next = STORY.nodes[choice.to];
+          return next ? next.scene || choice.to : choice.to;
+        })
+      );
     }
     document.body.dataset.size = String(textSize);
     save();
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
   }
 
   function recordEnding(id, ending) {
@@ -222,6 +229,7 @@
     els.play.hidden = true;
     els.title.hidden = false;
     window.SagaArt.paint(document.getElementById("title-art"), "title");
+    window.SagaArt.preload(["dawn", "oath", "axe", "raven", "skald"]);
     const saved = loadSave();
     els.continueBtn.hidden = !saved;
     updateChronicleCount();

@@ -80,15 +80,38 @@
     .art-frame {
       position: relative;
       width: 100%;
-      aspect-ratio: 400 / 250;
-      max-height: 30vh;
+      aspect-ratio: 16 / 9;
       border-radius: 16px;
       overflow: hidden;
       border: 1px solid var(--line);
       background: #0b1014;
       box-shadow: 0 10px 28px rgba(0,0,0,.35);
     }
-    .art-frame canvas, .art-frame svg { display: block; width: 100%; height: 100%; }
+    .art-frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse at center, transparent 52%, rgba(8, 6, 4, 0.42) 100%),
+        linear-gradient(180deg, rgba(8,6,4,.18), transparent 22%, transparent 78%, rgba(8,6,4,.38));
+      box-shadow: inset 0 0 28px rgba(0,0,0,.45);
+    }
+    .art-frame img.scene-art {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.38s ease;
+    }
+    .art-frame img.scene-art.is-in { opacity: 1; }
+    .scene-fallback {
+      width: 100%;
+      height: 100%;
+      background:
+        radial-gradient(ellipse at 50% 40%, #2a2118, #0b1014 70%);
+    }
     .kicker {
       margin: 12px 2px 0;
       color: var(--gold);
@@ -100,10 +123,11 @@
     h1 { font-size: 1.7rem; }
     h2 { font-size: 1.28rem; }
     .prose p {
-      margin: 0 2px 10px;
-      line-height: 1.45;
+      margin: 0 2px 14px;
+      line-height: 1.58;
       color: var(--ink);
     }
+    .prose p:last-child { margin-bottom: 8px; }
     .items {
       display: flex;
       flex-wrap: wrap;
@@ -137,7 +161,7 @@
       margin-top: 8px;
     }
     .ghost { width: 100%; margin-top: 8px; background: transparent; }
-    .title-lead { color: var(--muted); line-height: 1.45; margin: 8px 2px 14px; }
+    .title-lead { color: var(--muted); line-height: 1.55; margin: 8px 2px 14px; }
     .ending-panel {
       margin-top: 8px;
       padding: 12px;
@@ -242,7 +266,7 @@
         <div class="art-frame" id="title-art"></div>
         <p class="kicker">A choose-your-own-adventure</p>
         <h1>The Oath-Ring</h1>
-        <p class="title-lead">Jarl Hrothgar is dead on the high seat. The fjord is watching. Every choice is a road, and not every road comes home.</p>
+        <p class="title-lead">Jarl Hrothgar is dead on the high seat, throat opened in the night. The fjord is watching. Every choice is a road, and not every road comes home.</p>
         <p class="note" id="chron-count">0 / 12 endings uncovered</p>
         <button class="primary" id="btn-begin" type="button">Begin a New Saga</button>
         <button class="ghost" id="btn-continue" type="button" hidden>Continue the Saga</button>

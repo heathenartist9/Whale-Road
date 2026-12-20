@@ -1,4 +1,4 @@
-const CACHE = "viking-saga-v1";
+const CACHE = "viking-saga-v2";
 const SCOPE_PATH = "/Whale-Road/saga/";
 const ASSETS = [
   "./",
@@ -10,6 +10,7 @@ const ASSETS = [
   "./favicon.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
+  "./art/title.webp",
 ];
 
 function inSagaScope(url) {
@@ -57,6 +58,7 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     (async () => {
+      const cached = await caches.match(request);
       try {
         const response = await fetch(request);
         if (response && response.ok) {
@@ -65,7 +67,6 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       } catch (error) {
-        const cached = await caches.match(request);
         if (cached) return cached;
         if (request.mode === "navigate") {
           const fallback = (await caches.match("./index.html")) || (await caches.match("./"));
