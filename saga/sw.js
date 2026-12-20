@@ -1,10 +1,11 @@
-const CACHE = "viking-saga-v3";
+const CACHE = "viking-saga-v4";
 const SCOPE_PATH = "/Whale-Road/saga/";
 const ASSETS = [
   "./",
   "./index.html",
-  "./story.js",
+  "./world.js",
   "./art.js",
+  "./portrait.js",
   "./rpg.js",
   "./game.js",
   "./manifest.json",

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#120e0c">
-  <meta name="description" content="The Oath-Ring is a Viking choose-your-own-adventure saga for the phone. Illustrated pages, branching fates, and endings the skalds keep.">
+  <meta name="description" content="The Oath-Ring is an open Viking saga RPG. Create your warrior, sail the fjords, and live with the consequences.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,433 +15,181 @@
   <title>The Oath-Ring</title>
   <style>
     :root {
-      --bg: #120e0c;
-      --ink: #f6efe2;
-      --muted: #d2c2aa;
-      --gold: #e2b15a;
-      --gold-deep: #a57832;
-      --wood: #2a1c12;
-      --paper: #f3ead6;
-      --paper-ink: #24180f;
-      --line: rgba(226, 177, 90, 0.38);
-      --bad: #e07a70;
-      --good: #8fd4a8;
-      --glory: #f0d48a;
-      color-scheme: dark;
+      --bg: #120e0c; --ink: #f6efe2; --muted: #d2c2aa; --gold: #e2b15a;
+      --line: rgba(226, 177, 90, 0.38); --bad: #e07a70; color-scheme: dark;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      margin: 0;
-      min-height: 100%;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-      overflow-x: hidden;
-    }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font-family: "Palatino Linotype", Palatino, Georgia, serif; overflow-x: hidden; }
     body[data-size="0"] { font-size: 16px; }
     body[data-size="1"] { font-size: 18px; }
     body[data-size="2"] { font-size: 21px; }
-    button { font: inherit; color: inherit; cursor: pointer; }
-    #app {
-      min-height: 100vh;
-      min-height: 100dvh;
-      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-      background:
-        radial-gradient(ellipse at 50% -8%, rgba(226, 177, 90, 0.16), transparent 46%),
-        var(--bg);
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    #app { min-height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: radial-gradient(ellipse at 50% -8%, rgba(226,177,90,.16), transparent 46%), var(--bg); }
+    .wrap { width: min(100%, 430px); margin: 0 auto; padding: 8px 12px 22px; }
+    .topbar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .brand { font-size: 0.78rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
+    .tools, .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tool, .choice, .primary, .ghost, .tab {
+      min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: #1c1510; padding: 8px 10px;
     }
-    .wrap {
-      width: min(100%, 430px);
-      margin: 0 auto;
-      padding: 8px 12px 22px;
-    }
-    .topbar {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 10px;
-    }
-    .brand {
-      font-size: 0.78rem;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--gold);
-    }
-    .tools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-    .tool, .choice, .primary, .ghost {
-      min-height: 44px;
-      border-radius: 12px;
-      border: 1px solid var(--line);
-      background: #1c1510;
-      padding: 8px 12px;
-    }
-    .tool { min-width: 44px; font-size: 0.78rem; color: var(--muted); }
-    .art-frame {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      border-radius: 16px;
-      overflow: hidden;
-      border: 1px solid var(--line);
-      background: #0b1014;
-      box-shadow: 0 10px 28px rgba(0,0,0,.35);
-    }
-    .art-frame::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background:
-        radial-gradient(ellipse at center, transparent 52%, rgba(8, 6, 4, 0.42) 100%),
-        linear-gradient(180deg, rgba(8,6,4,.18), transparent 22%, transparent 78%, rgba(8,6,4,.38));
-      box-shadow: inset 0 0 28px rgba(0,0,0,.45);
-    }
-    .art-frame img.scene-art {
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      opacity: 0;
-      transition: opacity 0.38s ease;
-    }
+    .tool, .tab { font-size: 0.78rem; color: var(--muted); }
+    .tabs { margin: 0 0 8px; }
+    .tab { flex: 1 1 30%; }
+    .art-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: #0b1014; }
+    .art-frame::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 52%, rgba(8,6,4,.42) 100%); }
+    .art-frame img.scene-art { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .38s ease; }
     .art-frame img.scene-art.is-in { opacity: 1; }
-    .scene-fallback {
-      width: 100%;
-      height: 100%;
-      background:
-        radial-gradient(ellipse at 50% 40%, #2a2118, #0b1014 70%);
-    }
-    .kicker {
-      margin: 12px 2px 0;
-      color: var(--gold);
-      font-size: 0.78rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-    }
-    h1, h2 { margin: 4px 2px 6px; line-height: 1.2; font-weight: 700; }
-    h1 { font-size: 1.7rem; }
-    h2 { font-size: 1.28rem; }
-    .prose p {
-      margin: 0 2px 14px;
-      line-height: 1.58;
-      color: var(--ink);
-    }
-    .prose p:last-child { margin-bottom: 8px; }
-    .items {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin: 4px 0 10px;
-    }
-    .item-pill {
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      padding: 4px 10px;
-      font-size: 0.78rem;
-      color: var(--gold);
-      background: rgba(226,177,90,.08);
-    }
-    .choices { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-    .choice {
-      text-align: left;
-      background: linear-gradient(180deg, #2a1e14, #1a130e);
-      color: var(--ink);
-      min-height: 52px;
-      padding: 12px 14px;
-    }
-    .choice:active, .primary:active, .tool:active { transform: translateY(1px); }
-    .choice-label { display: block; line-height: 1.3; }
-    .primary {
-      width: 100%;
-      background: linear-gradient(180deg, #c4923e, #8a6424);
-      color: #1a120c;
-      border-color: #e2b15a;
-      font-weight: 700;
-      margin-top: 8px;
-    }
+    .scene-fallback { width: 100%; height: 100%; background: radial-gradient(ellipse at 50% 40%, #2a2118, #0b1014 70%); }
+    .kicker { margin: 10px 2px 0; color: var(--gold); font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; }
+    h1, h2 { margin: 4px 2px 6px; line-height: 1.2; }
+    h1 { font-size: 1.7rem; } h2 { font-size: 1.25rem; }
+    .prose p, .title-lead { margin: 0 2px 12px; line-height: 1.55; }
+    .title-lead, .note, .enemy-title { color: var(--muted); }
+    .choice { display: block; width: 100%; text-align: left; margin-top: 8px; background: linear-gradient(180deg, #2a1e14, #1a130e); min-height: 48px; }
+    .primary { width: 100%; margin-top: 8px; background: linear-gradient(180deg, #c4923e, #8a6424); color: #1a120c; font-weight: 700; }
     .ghost { width: 100%; margin-top: 8px; background: transparent; }
-    .title-lead { color: var(--muted); line-height: 1.55; margin: 8px 2px 14px; }
-    .ending-panel {
-      margin-top: 8px;
-      padding: 12px;
-      border-radius: 14px;
-      border: 1px solid var(--line);
-      background: #1a130e;
-    }
-    .ending-banner {
-      font-size: 0.78rem;
-      letter-spacing: 0.14em;
-      color: var(--gold);
-      margin-bottom: 6px;
-    }
-    .ending-banner[data-kind="death"] { color: var(--bad); }
-    .ending-banner[data-kind="glory"] { color: var(--glory); }
-    .ending-banner[data-kind="victory"],
-    .ending-banner[data-kind="survive"] { color: var(--good); }
-    .epitaph { color: var(--muted); font-style: italic; line-height: 1.4; }
-    .drawer {
-      position: fixed;
-      inset: 0;
-      background: rgba(8,6,4,.72);
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 20;
-      padding: env(safe-area-inset-bottom) 10px 10px;
-    }
-    .drawer[hidden] { display: none !important; }
-    .sheet {
-      width: min(100%, 430px);
-      max-height: min(78dvh, 640px);
-      overflow: auto;
-      background: #1a130e;
-      border: 1px solid var(--line);
-      border-radius: 18px 18px 12px 12px;
-      padding: 14px;
-    }
-    .sheet h3 { margin: 0 0 8px; }
-    .sheet ol, .sheet ul { margin: 0; padding-left: 18px; }
-    .sheet li { margin: 0 0 8px; line-height: 1.35; }
-    .chron-item { list-style: none; margin: 0 0 10px; padding: 8px 0; border-bottom: 1px solid rgba(226,177,90,.16); }
-    .chron-item strong { display: block; }
-    .chron-item span { color: var(--muted); font-size: 0.9rem; }
-    .chron-item.locked { opacity: 0.55; }
-    .chron-item.death strong { color: var(--bad); }
-    .chron-item.glory strong { color: var(--glory); }
-    .chron-item.victory strong, .chron-item.survive strong { color: var(--good); }
-    #chron-list { padding: 0; }
-    .note { color: var(--muted); font-size: 0.85rem; }
-    [hidden] { display: none !important; }
-    .hud {
-      display: grid;
-      gap: 5px;
-      margin: 0 0 8px;
-      padding: 8px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: #16110d;
-    }
-    .hud-row { display: grid; gap: 2px; }
-    .hud-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.72rem;
-      letter-spacing: 0.04em;
-      color: var(--muted);
-    }
-    .hud-track {
-      height: 8px;
-      border-radius: 999px;
-      background: #2a2118;
-      overflow: hidden;
-    }
-    .hud-fill { height: 100%; border-radius: 999px; }
+    .hud { display: grid; gap: 5px; margin: 0 0 8px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #16110d; }
+    .hud-meta { font-size: 0.78rem; color: var(--gold); line-height: 1.35; }
+    .hud-label { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); }
+    .hud-track { height: 8px; border-radius: 999px; background: #2a2118; overflow: hidden; }
+    .hud-fill { height: 100%; }
     .hud-fill.life { background: linear-gradient(90deg, #6e1c1c, #c43b3b); }
     .hud-fill.stamina { background: linear-gradient(90deg, #8a5a1e, #d7a24a); }
     .hud-fill.legend { background: linear-gradient(90deg, #8d8a78, #e2b15a); }
-    .battle-panel, .recovery-panel, .defeat-panel {
-      margin-top: 8px;
-      padding: 10px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: #1a130e;
-    }
-    .enemy-name { margin: 0; font-size: 1.05rem; }
-    .enemy-title, .intent { color: var(--muted); margin: 2px 0 8px; font-size: 0.9rem; }
+    .battle-panel, .recovery-panel, .defeat-panel, .creator-card { margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: #1a130e; }
+    .battle-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .battle-actions .choice { margin-top: 0; }
     .intent { color: #f0d48a; }
-    .combat-log p { margin: 0 0 6px; font-size: 0.88rem; line-height: 1.35; color: var(--muted); }
-    .battle-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 8px;
-    }
-    .battle-actions .choice { min-height: 48px; font-size: 0.92rem; }
-    .choice.gated { border-color: rgba(143, 212, 168, 0.55); }
-    .toast {
-      position: fixed;
-      left: 50%;
-      bottom: calc(16px + env(safe-area-inset-bottom));
-      transform: translateX(-50%);
-      width: min(92vw, 400px);
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: 1px solid var(--line);
-      background: rgba(26, 19, 14, 0.96);
-      color: var(--gold);
-      z-index: 30;
-      text-align: center;
-      font-size: 0.88rem;
-    }
-    .kindred-item { list-style: none; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(226,177,90,.16); }
-    .kindred-item strong { display: block; }
-    .kindred-item span { display: block; color: var(--muted); font-size: 0.88rem; margin-top: 3px; }
-    #kindred-list { padding: 0; }
-    body.hit-flash { animation: hitflash 0.18s ease; }
-    @keyframes hitflash {
-      0% { filter: brightness(1.35); }
-      100% { filter: none; }
-    }
-
-    .waves { animation: drift 7s ease-in-out infinite; }
-    .waves.storm { animation-duration: 2.4s; }
-    .snow circle { animation: fall 5.5s linear infinite; }
-    .snow circle:nth-child(odd) { animation-duration: 7s; }
-    .rain { animation: rain 0.7s linear infinite; }
-    .embers circle { animation: rise 2.4s ease-out infinite; }
-    .mist { animation: mist 8s ease-in-out infinite; }
-    .aurora { animation: shimmer 6s ease-in-out infinite; }
-    .bob { animation: bob 3.6s ease-in-out infinite; }
-    .raven { animation: bob 2.8s ease-in-out infinite; }
-    .runes { animation: shimmer 3.2s ease-in-out infinite; }
-    .valk { animation: bob 4s ease-in-out infinite; }
-    .twinkle { animation: shimmer 4s ease-in-out infinite; }
-    .fire { animation: flicker 1.4s ease-in-out infinite; }
-
-    @keyframes drift { 0%,100% { transform: translateX(0); } 50% { transform: translateX(-8px); } }
-    @keyframes fall { 0% { transform: translateY(-12px); } 100% { transform: translateY(18px); } }
-    @keyframes rain { 0% { transform: translateY(-8px); } 100% { transform: translateY(10px); } }
-    @keyframes rise { 0% { transform: translateY(6px); opacity: .2; } 100% { transform: translateY(-16px); opacity: .9; } }
-    @keyframes mist { 0%,100% { transform: translateX(0); opacity: .8; } 50% { transform: translateX(10px); opacity: 1; } }
-    @keyframes shimmer { 0%,100% { opacity: .45; } 50% { opacity: .9; } }
-    @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-    @keyframes flicker { 0%,100% { opacity: 1; } 50% { opacity: .82; } }
-
-    @media (prefers-reduced-motion: reduce) {
-      .waves, .snow circle, .rain, .embers circle, .mist, .aurora, .bob, .raven, .runes, .valk, .twinkle, .fire {
-        animation: none !important;
-      }
-    }
+    .combat-log p { margin: 0 0 6px; font-size: 0.88rem; color: var(--muted); }
+    .field { display: grid; gap: 4px; margin: 8px 0; }
+    .field label { font-size: 0.78rem; color: var(--muted); }
+    input, select { width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #120e0c; padding: 8px; }
+    .portrait-wrap, #sheet-portrait { width: min(100%, 220px); margin: 8px auto; display: block; }
+    .toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(92vw, 400px); padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(26,19,14,.96); color: var(--gold); z-index: 30; text-align: center; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body data-size="1">
-  <div id="app">
-    <div class="wrap">
+  <div id="app"><div class="wrap">
+    <div class="topbar">
+      <div class="brand">Whale-Road · Saga</div>
+      <div class="tools">
+        <button class="tool" id="btn-text" type="button">Text size</button>
+        <button class="tool" id="btn-audio" type="button">Sound off</button>
+      </div>
+    </div>
+
+    <section id="title-screen">
+      <div class="art-frame" id="title-art"></div>
+      <p class="kicker">An open Viking saga</p>
+      <h1>The Oath-Ring</h1>
+      <p class="title-lead">Jarl Hrothgar is dead. The fjords are open. Create your Viking, then sail, bargain, and bleed for a name the skalds might keep.</p>
+      <button class="primary" id="btn-begin" type="button">Begin a New Saga</button>
+      <button class="ghost" id="btn-continue" type="button" hidden>Continue the Saga</button>
+    </section>
+
+    <section id="creator-screen" hidden>
+      <p class="kicker">Create Your Viking</p>
+      <h2>Name the one who will carry the ring</h2>
+      <div class="portrait-wrap"><canvas id="creator-portrait" aria-label="Live Viking portrait"></canvas></div>
+      <div class="field"><label for="vik-name">Name</label><input id="vik-name" maxlength="18" value="Ashild"></div>
+      <button class="ghost" id="btn-roll" type="button">Roll Norse Name</button>
+      <div class="field"><label for="vik-byname">By-name</label>
+        <select id="vik-byname">
+          <option>Ironhand</option><option>Black-Oar</option><option>Wolf-Bitten</option>
+          <option>Raven-Marked</option><option>Shield-Breaker</option><option>Frost-Born</option>
+        </select>
+      </div>
+      <div class="field"><label for="vik-build">Build</label>
+        <select id="vik-build"><option value="brother">Shield-Brother</option><option value="maiden">Shield-Maiden</option></select>
+      </div>
+      <div class="field"><label for="vik-hairstyle">Hair style</label>
+        <select id="vik-hairstyle"><option value="braided">Braided</option><option value="wild">Long Wild</option><option value="shaved">Shaved Sides</option><option value="knot">Top-Knot</option></select>
+      </div>
+      <div class="field"><label for="vik-haircolor">Hair color</label>
+        <select id="vik-haircolor"><option value="black">Raven-Black</option><option value="copper">Copper-Red</option><option value="blonde">Ash-Blonde</option><option value="grey">Iron-Grey</option><option value="chestnut">Chestnut</option></select>
+      </div>
+      <div class="field"><label for="vik-beard">Beard / jaw</label>
+        <select id="vik-beard"><option value="clean">Clean</option><option value="trim">Trimmed Beard</option><option value="full">Full Braided Beard</option><option value="forked">Forked Sea-Beard</option></select>
+      </div>
+      <div class="field"><label for="vik-scar">Scars & war paint</label>
+        <select id="vik-scar"><option value="none">None</option><option value="eye">Eye Scar</option><option value="cheek">Cheek Slash</option><option value="charcoal">Charcoal War-Paint</option><option value="blood">Blood-Ash Stripes</option><option value="runes">Brow Runes</option></select>
+      </div>
+      <div class="field"><label for="vik-cloak">Mantle</label>
+        <select id="vik-cloak"><option value="wolf">Wolf Pelt</option><option value="bear">Bear Hide</option><option value="wool">Dark Wool</option><option value="iron">Iron Pauldrons</option></select>
+      </div>
+      <div class="field"><label for="vik-origin">Clan origin</label>
+        <select id="vik-origin">
+          <option value="housecarl">Housecarl of Saltvik</option>
+          <option value="raider">Whale-Road Raider</option>
+          <option value="skald">Skald-Born Oathkeeper</option>
+          <option value="volva">Völva's Fosterling</option>
+        </select>
+      </div>
+      <p class="note" id="origin-blurb"></p>
+      <div class="field"><label for="vik-god">Patron god</label>
+        <select id="vik-god"><option value="odin">Odin</option><option value="thor">Thor</option><option value="freyja">Freyja</option><option value="tyr">Tyr</option></select>
+      </div>
+      <p class="note" id="god-blurb"></p>
+      <button class="primary" id="btn-start-saga" type="button">Take the Road</button>
+    </section>
+
+    <section id="play-screen" hidden>
       <div class="topbar">
-        <div class="brand">Whale-Road · Saga</div>
-        <div class="tools">
-          <button class="tool" id="btn-text" type="button">Text size</button>
-          <button class="tool" id="btn-audio" type="button" aria-pressed="false">Sound off</button>
+        <button class="tool" id="btn-home" type="button">Title</button>
+      </div>
+      <div class="hud" id="hud" hidden></div>
+      <div class="tabs">
+        <button class="tab" id="tab-hold" type="button">Hold</button>
+        <button class="tab" id="tab-map" type="button">Map</button>
+        <button class="tab" id="tab-quests" type="button">Quests</button>
+        <button class="tab" id="tab-kindred" type="button">Clans</button>
+        <button class="tab" id="tab-gear" type="button">Gear</button>
+        <button class="tab" id="tab-chronicle" type="button">Chronicle</button>
+      </div>
+      <div class="art-frame" id="art"></div>
+      <canvas id="sheet-portrait" hidden></canvas>
+      <p class="kicker" id="kicker"></p>
+      <h2 id="heading"></h2>
+      <div class="battle-panel" id="battle-panel" hidden>
+        <p class="kicker">Battle</p>
+        <h2 class="enemy-name" id="enemy-name"></h2>
+        <p class="enemy-title" id="enemy-title"></p>
+        <div class="hud-label"><span>Enemy</span><span id="enemy-hp-text"></span></div>
+        <div class="hud-track"><div class="hud-fill life" id="enemy-hp-fill"></div></div>
+        <p class="intent" id="enemy-intent"></p>
+        <div class="combat-log" id="combat-log"></div>
+        <div class="battle-actions">
+          <button class="choice" id="btn-strike" type="button">Strike</button>
+          <button class="choice" id="btn-heavy" type="button">Heavy Cleave</button>
+          <button class="choice" id="btn-guard" type="button">Raise Shield</button>
+          <button class="choice" id="btn-feint" type="button">Feint &amp; Evade</button>
+          <button class="choice" id="btn-battle-poultice" type="button">Yarrow Poultice</button>
+          <button class="choice" id="btn-battle-mead" type="button">Mead Flask</button>
+          <button class="choice" id="btn-cry" type="button">Legendary Cry</button>
         </div>
       </div>
-
-      <section id="title-screen">
-        <div class="topbar">
-          <div class="brand">Illustrated gamebook</div>
-          <div class="tools">
-            <button class="tool" id="btn-title-chronicle" type="button">Chronicle</button>
-          </div>
-        </div>
-        <div class="art-frame" id="title-art"></div>
-        <p class="kicker">A choose-your-own-adventure</p>
-        <h1>The Oath-Ring</h1>
-        <p class="title-lead">Jarl Hrothgar is dead on the high seat, throat opened in the night. The fjord is watching. Every choice is a road, and not every road comes home.</p>
-        <p class="note" id="chron-count">0 / 12 endings uncovered</p>
-        <button class="primary" id="btn-begin" type="button">Begin a New Saga</button>
-        <button class="ghost" id="btn-continue" type="button" hidden>Continue the Saga</button>
-      </section>
-
-      <section id="play-screen" hidden>
-        <div class="topbar">
-          <button class="tool" id="btn-home" type="button">Title</button>
-          <div class="tools">
-            <button class="tool" id="btn-log" type="button">Path</button>
-            <button class="tool" id="btn-kindred" type="button">Kindred</button>
-            <button class="tool" id="btn-satchel" type="button">Satchel</button>
-            <button class="tool" id="btn-chronicle" type="button">Chronicle</button>
-          </div>
-        </div>
-        <div class="hud" id="hud" hidden></div>
-        <div class="art-frame" id="art"></div>
-        <p class="kicker" id="kicker"></p>
-        <h2 id="heading"></h2>
-        <div class="items" id="items" hidden></div>
-        <div class="battle-panel" id="battle-panel" hidden>
-          <p class="kicker">Battle</p>
-          <h2 class="enemy-name" id="enemy-name"></h2>
-          <p class="enemy-title" id="enemy-title"></p>
-          <div class="hud-label"><span>Enemy</span><span id="enemy-hp-text"></span></div>
-          <div class="hud-track"><div class="hud-fill life" id="enemy-hp-fill"></div></div>
-          <p class="intent" id="enemy-intent"></p>
-          <div class="combat-log" id="combat-log"></div>
-          <div class="battle-actions">
-            <button class="choice" id="btn-strike" type="button">Strike</button>
-            <button class="choice" id="btn-heavy" type="button">Heavy Cleave</button>
-            <button class="choice" id="btn-guard" type="button">Raise Shield</button>
-            <button class="choice" id="btn-feint" type="button">Feint &amp; Evade</button>
-            <button class="choice" id="btn-battle-poultice" type="button">Yarrow Poultice</button>
-            <button class="choice" id="btn-battle-mead" type="button">Mead Flask</button>
-            <button class="choice" id="btn-cry" type="button">Legendary Cry</button>
-          </div>
-        </div>
-        <div class="recovery-panel" id="recovery-panel" hidden>
-          <p class="kicker">Tend Wounds &amp; Recover</p>
-          <p id="recovery-note"></p>
-          <button class="primary" id="btn-bind" type="button">Bind Wounds &amp; Catch Breath</button>
-          <button class="ghost" id="btn-battle-satchel" type="button">Use Provisions</button>
-          <button class="primary" id="btn-continue-saga" type="button" hidden>Continue the Saga</button>
-        </div>
-        <div class="defeat-panel" id="defeat-panel" hidden>
-          <p class="ending-banner" data-kind="death">YOU FALL IN THE FIGHT</p>
-          <p class="epitaph">Life is gone. The saga can still be pulled back from the brink, or you can accept the dark.</p>
-          <button class="primary" id="btn-retry" type="button">Retry Battle</button>
-          <button class="ghost" id="btn-defeat-rewind" type="button">Rewind One Choice</button>
-          <button class="ghost" id="btn-defeat-restart" type="button">Begin a New Saga</button>
-          <button class="ghost" id="btn-accept-fate" type="button">Accept Your Fate</button>
-        </div>
-        <div class="prose" id="prose"></div>
-        <div class="choices" id="choices"></div>
-        <div class="ending-panel" id="ending-panel" hidden>
-          <div class="ending-banner" id="ending-banner"></div>
-          <h2 id="ending-title"></h2>
-          <p class="epitaph" id="ending-epitaph"></p>
-          <p class="note" id="ending-reflection"></p>
-          <button class="primary" id="btn-rewind" type="button">Rewind One Choice</button>
-          <button class="ghost" id="btn-restart" type="button">Begin a New Saga</button>
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <div class="drawer" id="log-drawer" hidden>
-    <div class="sheet">
-      <h3>Your Path So Far</h3>
-      <ol id="log-list"></ol>
-      <button class="primary" id="btn-close-log" type="button">Close</button>
-    </div>
-  </div>
-
-  <div class="drawer" id="chronicle-drawer" hidden>
-    <div class="sheet">
-      <h3>Saga Chronicle</h3>
-      <p class="note">Endings and deaths uncovered across runs.</p>
-      <ul id="chron-list"></ul>
-      <button class="primary" id="btn-close-chron" type="button">Close</button>
-    </div>
-  </div>
-
-  <div class="drawer" id="kindred-drawer" hidden>
-    <div class="sheet">
-      <h3>Kindred</h3>
-      <p class="note">How Saltvik regards you, and what that standing brings.</p>
-      <ul id="kindred-list"></ul>
-      <button class="primary" id="btn-close-kindred" type="button">Close</button>
-    </div>
-  </div>
-
-  <div class="drawer" id="satchel-drawer" hidden>
-    <div class="sheet">
-      <h3>Satchel</h3>
-      <div id="satchel-body"></div>
-      <button class="primary" id="btn-close-satchel" type="button">Close</button>
-    </div>
-  </div>
-
+      <div class="recovery-panel" id="recovery-panel" hidden>
+        <p class="kicker">Tend Wounds &amp; Recover</p>
+        <p id="recovery-note"></p>
+        <button class="primary" id="btn-bind" type="button">Bind Wounds &amp; Catch Breath</button>
+      </div>
+      <div class="defeat-panel" id="defeat-panel" hidden>
+        <p class="kicker" id="death-title">Fallen</p>
+        <p class="note" id="death-epitaph"></p>
+        <button class="primary" id="btn-retry" type="button">Retry Battle</button>
+        <button class="ghost" id="btn-load-camp" type="button">Load Last Safe Camp</button>
+        <button class="ghost" id="btn-new-saga" type="button">Begin a New Saga</button>
+      </div>
+      <div class="prose" id="prose"></div>
+      <div id="actions"></div>
+    </section>
+  </div></div>
   <div class="toast" id="toast" hidden></div>
-
-  <script src="./story.js"></script>
   <script src="./art.js"></script>
+  <script src="./world.js"></script>
+  <script src="./portrait.js"></script>
   <script src="./rpg.js"></script>
   <script src="./game.js"></script>
 </body>
