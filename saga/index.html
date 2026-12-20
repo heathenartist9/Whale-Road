@@ -213,6 +213,76 @@
     #chron-list { padding: 0; }
     .note { color: var(--muted); font-size: 0.85rem; }
     [hidden] { display: none !important; }
+    .hud {
+      display: grid;
+      gap: 5px;
+      margin: 0 0 8px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #16110d;
+    }
+    .hud-row { display: grid; gap: 2px; }
+    .hud-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .hud-track {
+      height: 8px;
+      border-radius: 999px;
+      background: #2a2118;
+      overflow: hidden;
+    }
+    .hud-fill { height: 100%; border-radius: 999px; }
+    .hud-fill.life { background: linear-gradient(90deg, #6e1c1c, #c43b3b); }
+    .hud-fill.stamina { background: linear-gradient(90deg, #8a5a1e, #d7a24a); }
+    .hud-fill.legend { background: linear-gradient(90deg, #8d8a78, #e2b15a); }
+    .battle-panel, .recovery-panel, .defeat-panel {
+      margin-top: 8px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #1a130e;
+    }
+    .enemy-name { margin: 0; font-size: 1.05rem; }
+    .enemy-title, .intent { color: var(--muted); margin: 2px 0 8px; font-size: 0.9rem; }
+    .intent { color: #f0d48a; }
+    .combat-log p { margin: 0 0 6px; font-size: 0.88rem; line-height: 1.35; color: var(--muted); }
+    .battle-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .battle-actions .choice { min-height: 48px; font-size: 0.92rem; }
+    .choice.gated { border-color: rgba(143, 212, 168, 0.55); }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: min(92vw, 400px);
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(26, 19, 14, 0.96);
+      color: var(--gold);
+      z-index: 30;
+      text-align: center;
+      font-size: 0.88rem;
+    }
+    .kindred-item { list-style: none; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(226,177,90,.16); }
+    .kindred-item strong { display: block; }
+    .kindred-item span { display: block; color: var(--muted); font-size: 0.88rem; margin-top: 3px; }
+    #kindred-list { padding: 0; }
+    body.hit-flash { animation: hitflash 0.18s ease; }
+    @keyframes hitflash {
+      0% { filter: brightness(1.35); }
+      100% { filter: none; }
+    }
 
     .waves { animation: drift 7s ease-in-out infinite; }
     .waves.storm { animation-duration: 2.4s; }
@@ -277,19 +347,56 @@
           <button class="tool" id="btn-home" type="button">Title</button>
           <div class="tools">
             <button class="tool" id="btn-log" type="button">Path</button>
+            <button class="tool" id="btn-kindred" type="button">Kindred</button>
+            <button class="tool" id="btn-satchel" type="button">Satchel</button>
             <button class="tool" id="btn-chronicle" type="button">Chronicle</button>
           </div>
         </div>
+        <div class="hud" id="hud" hidden></div>
         <div class="art-frame" id="art"></div>
         <p class="kicker" id="kicker"></p>
         <h2 id="heading"></h2>
         <div class="items" id="items" hidden></div>
+        <div class="battle-panel" id="battle-panel" hidden>
+          <p class="kicker">Battle</p>
+          <h2 class="enemy-name" id="enemy-name"></h2>
+          <p class="enemy-title" id="enemy-title"></p>
+          <div class="hud-label"><span>Enemy</span><span id="enemy-hp-text"></span></div>
+          <div class="hud-track"><div class="hud-fill life" id="enemy-hp-fill"></div></div>
+          <p class="intent" id="enemy-intent"></p>
+          <div class="combat-log" id="combat-log"></div>
+          <div class="battle-actions">
+            <button class="choice" id="btn-strike" type="button">Strike</button>
+            <button class="choice" id="btn-heavy" type="button">Heavy Cleave</button>
+            <button class="choice" id="btn-guard" type="button">Raise Shield</button>
+            <button class="choice" id="btn-feint" type="button">Feint &amp; Evade</button>
+            <button class="choice" id="btn-battle-poultice" type="button">Yarrow Poultice</button>
+            <button class="choice" id="btn-battle-mead" type="button">Mead Flask</button>
+            <button class="choice" id="btn-cry" type="button">Legendary Cry</button>
+          </div>
+        </div>
+        <div class="recovery-panel" id="recovery-panel" hidden>
+          <p class="kicker">Tend Wounds &amp; Recover</p>
+          <p id="recovery-note"></p>
+          <button class="primary" id="btn-bind" type="button">Bind Wounds &amp; Catch Breath</button>
+          <button class="ghost" id="btn-battle-satchel" type="button">Use Provisions</button>
+          <button class="primary" id="btn-continue-saga" type="button" hidden>Continue the Saga</button>
+        </div>
+        <div class="defeat-panel" id="defeat-panel" hidden>
+          <p class="ending-banner" data-kind="death">YOU FALL IN THE FIGHT</p>
+          <p class="epitaph">Life is gone. The saga can still be pulled back from the brink, or you can accept the dark.</p>
+          <button class="primary" id="btn-retry" type="button">Retry Battle</button>
+          <button class="ghost" id="btn-defeat-rewind" type="button">Rewind One Choice</button>
+          <button class="ghost" id="btn-defeat-restart" type="button">Begin a New Saga</button>
+          <button class="ghost" id="btn-accept-fate" type="button">Accept Your Fate</button>
+        </div>
         <div class="prose" id="prose"></div>
         <div class="choices" id="choices"></div>
         <div class="ending-panel" id="ending-panel" hidden>
           <div class="ending-banner" id="ending-banner"></div>
           <h2 id="ending-title"></h2>
           <p class="epitaph" id="ending-epitaph"></p>
+          <p class="note" id="ending-reflection"></p>
           <button class="primary" id="btn-rewind" type="button">Rewind One Choice</button>
           <button class="ghost" id="btn-restart" type="button">Begin a New Saga</button>
         </div>
@@ -314,8 +421,28 @@
     </div>
   </div>
 
+  <div class="drawer" id="kindred-drawer" hidden>
+    <div class="sheet">
+      <h3>Kindred</h3>
+      <p class="note">How Saltvik regards you, and what that standing brings.</p>
+      <ul id="kindred-list"></ul>
+      <button class="primary" id="btn-close-kindred" type="button">Close</button>
+    </div>
+  </div>
+
+  <div class="drawer" id="satchel-drawer" hidden>
+    <div class="sheet">
+      <h3>Satchel</h3>
+      <div id="satchel-body"></div>
+      <button class="primary" id="btn-close-satchel" type="button">Close</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
   <script src="./story.js"></script>
   <script src="./art.js"></script>
+  <script src="./rpg.js"></script>
   <script src="./game.js"></script>
 </body>
 </html>
