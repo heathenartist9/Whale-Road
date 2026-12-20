@@ -1,0 +1,118 @@
+{
+  "title": "The Oath-Ring — Create Your Viking portraits",
+  "style": "Realistic dark-Norse cinematic oil-painting portraits, 512x512 WebP",
+  "portraits": [
+    {
+      "file": "portrait_m1.webp",
+      "id": "m1",
+      "build": "Shield-Brother",
+      "label": "Ashen Housecarl",
+      "traits": "Weathered ash-blonde housecarl with a full braided beard, faint eye scar, wolf-pelt mantle over iron chainmail."
+    },
+    {
+      "file": "portrait_m2.webp",
+      "id": "m2",
+      "build": "Shield-Brother",
+      "label": "Raven-Eyed Raider",
+      "traits": "Raven-haired North Sea raider with shaved sides, forked dark beard, salt-weathered face, charcoal war-paint, heavy dark wool cloak."
+    },
+    {
+      "file": "portrait_m3.webp",
+      "id": "m3",
+      "build": "Shield-Brother",
+      "label": "Red Bearskin",
+      "traits": "Copper-red berserker with wild shoulder-length hair, thick red beard, blood-ash war-paint stripes, bear-hide mantle."
+    },
+    {
+      "file": "portrait_m4.webp",
+      "id": "m4",
+      "build": "Shield-Brother",
+      "label": "Iron-Grey Oathkeeper",
+      "traits": "Veteran oathkeeper with iron-grey hair and trimmed grey beard, cheek slash scar, silver oath-ring clasp on a dark cloak."
+    },
+    {
+      "file": "portrait_m5.webp",
+      "id": "m5",
+      "build": "Shield-Brother",
+      "label": "Hearthfire Skald",
+      "traits": "Chestnut-haired young skald-warrior with braided locks, short neat beard, intense knowing gaze, fur-trimmed tunic in warm hearth light."
+    },
+    {
+      "file": "portrait_m6.webp",
+      "id": "m6",
+      "build": "Shield-Brother",
+      "label": "Völva's Fosterling",
+      "traits": "Pale blonde mystic with long windblown hair, sparse beard, charcoal rune markings on brow, raven-feathered mantle, cold mist."
+    },
+    {
+      "file": "portrait_m7.webp",
+      "id": "m7",
+      "build": "Shield-Brother",
+      "label": "Scarred Fjord Chieftain",
+      "traits": "Dark-haired chieftain with heavy braided beard and broken nose, iron pauldrons with wolf fur, grim authority."
+    },
+    {
+      "file": "portrait_m8.webp",
+      "id": "m8",
+      "build": "Shield-Brother",
+      "label": "Birchwood Hunter",
+      "traits": "Red-brown haired rugged hunter with knotted hair, thick beard, snow-dusted bear-fur collar, cold twilight rim light."
+    },
+    {
+      "file": "portrait_f1.webp",
+      "id": "f1",
+      "build": "Shield-Maiden",
+      "label": "Ashen Shield-Maiden",
+      "traits": "Fierce ash-blonde shield-maiden with intricate side braids, faint cheek scar, wolf-pelt mantle over studded leather and iron."
+    },
+    {
+      "file": "portrait_f2.webp",
+      "id": "f2",
+      "build": "Shield-Maiden",
+      "label": "Raven Sea-Raider",
+      "traits": "Raven-haired sea-raider woman with long dark braids, charcoal war-paint around the eyes, salt-sprayed weathered face, dark wool cloak."
+    },
+    {
+      "file": "portrait_f3.webp",
+      "id": "f3",
+      "build": "Shield-Maiden",
+      "label": "Red Bearskin Maiden",
+      "traits": "Copper-red shield-maiden with wild braided red hair, blood-ash war-paint stripes, heavy bear-hide mantle, fierce expression."
+    },
+    {
+      "file": "portrait_f4.webp",
+      "id": "f4",
+      "build": "Shield-Maiden",
+      "label": "Grey Matriarch",
+      "traits": "Seasoned iron-grey haired oathkeeper matriarch with silver-streaked braids, subtle brow scar, silver brooch on a dark wool cloak."
+    },
+    {
+      "file": "portrait_f5.webp",
+      "id": "f5",
+      "build": "Shield-Maiden",
+      "label": "Skald-Born Daughter",
+      "traits": "Chestnut-haired skald-born woman with woven braids, sharp intelligent gaze, dark fur-trimmed tunic in warm amber firelight."
+    },
+    {
+      "file": "portrait_f6.webp",
+      "id": "f6",
+      "build": "Shield-Maiden",
+      "label": "Rune-Marked Fosterling",
+      "traits": "Pale flaxen-haired völva's fosterling with long pale hair, charcoal rune markings on brow, raven-feathered mantle, cold fjord mist."
+    },
+    {
+      "file": "portrait_f7.webp",
+      "id": "f7",
+      "build": "Shield-Maiden",
+      "label": "Iron Battle-Maiden",
+      "traits": "Dark-haired scarred battle-maiden with shaved undercut and top-knot braid, iron pauldrons over dark leather, battle-hardened stare."
+    },
+    {
+      "file": "portrait_f8.webp",
+      "id": "f8",
+      "build": "Shield-Maiden",
+      "label": "Birchwood Huntress",
+      "traits": "Auburn-haired huntress with braided hair, snow-flecked wolf-fur collar, weathered outdoorswoman look, cold twilight."
+    }
+  ]
+}

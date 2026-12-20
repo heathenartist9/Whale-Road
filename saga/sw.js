@@ -1,4 +1,4 @@
-const CACHE = "viking-saga-v4";
+const CACHE = "viking-saga-v5";
 const SCOPE_PATH = "/Whale-Road/saga/";
 const ASSETS = [
   "./",
@@ -6,6 +6,7 @@ const ASSETS = [
   "./world.js",
   "./art.js",
   "./portrait.js",
+  "./scenes.js",
   "./rpg.js",
   "./game.js",
   "./manifest.json",
@@ -13,6 +14,23 @@ const ASSETS = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./art/title.webp",
+  "./art/portraits/manifest.json",
+  "./art/portraits/portrait_m1.webp",
+  "./art/portraits/portrait_m2.webp",
+  "./art/portraits/portrait_m3.webp",
+  "./art/portraits/portrait_m4.webp",
+  "./art/portraits/portrait_m5.webp",
+  "./art/portraits/portrait_m6.webp",
+  "./art/portraits/portrait_m7.webp",
+  "./art/portraits/portrait_m8.webp",
+  "./art/portraits/portrait_f1.webp",
+  "./art/portraits/portrait_f2.webp",
+  "./art/portraits/portrait_f3.webp",
+  "./art/portraits/portrait_f4.webp",
+  "./art/portraits/portrait_f5.webp",
+  "./art/portraits/portrait_f6.webp",
+  "./art/portraits/portrait_f7.webp",
+  "./art/portraits/portrait_f8.webp",
 ];
 
 function inSagaScope(url) {

@@ -62,59 +62,67 @@
       art: ART.saltvik,
       blurb: "Your home hold. Smoke, wet timber, and a high seat that still smells of murder.",
       safe: true,
+      start: true,
     },
     ketil: {
       name: "Ketil's Trading Cove",
       art: ART.ketil,
       blurb: "A neutral anchorage where silver talks louder than oaths, and rumors change hands with the tide.",
       safe: true,
+      lockedHint: "The cove stays shut until the docks or the Völva name a trader's road.",
     },
     ravenstead: {
       name: "Ravenstead",
       art: ART.ravenstead,
       blurb: "Jarl Skarde's fortress across the fjord. Guest-peace here is a blade kept in a velvet sheath.",
       danger: true,
+      lockedHint: "Ravenstead opens when the murder has a face, or a rumor names Skarde's hall.",
     },
     skerries: {
       name: "The Whispering Skerries",
       art: ART.skerries,
       blurb: "Fog, sea-stacks, and men who do not ask whose silver they take.",
       danger: true,
+      lockedHint: "The skerries need a seaworthy keel. Claim or repair a vessel at Saltvik's docks.",
     },
     barrow: {
       name: "The Old Barrow",
       art: ART.barrow,
       blurb: "A mound above the water. The stone mouth is open, and the dark inside does not breathe like wind.",
       danger: true,
+      lockedHint: "The mound stays a rumor until the Völva's bones or a hall tale point inland.",
     },
     birch: {
       name: "Birchwood Wastes",
       art: ART.birch,
       blurb: "Wolf-haunted timber. Outlaws winter here, and something larger has been taking the fjord's sheep.",
       danger: true,
+      lockedHint: "Birchwood opens when wolf-talk or a hunter's rumor reaches Saltvik.",
     },
     frostfang: {
       name: "Frostfang Ridge",
       art: ART.ridge,
-      blurb: "Glacier pass and the völva's hut. Cold is a law, and the old powers still collect.",
+      blurb: "Glacier pass and old runestones. Cold is a law, and the ridge still collects.",
       danger: true,
+      lockedHint: "The ridge opens after the Völva speaks of Frostfang, or Birchwood yields a trail.",
     },
     whale: {
       name: "The Open Whale-Road",
       art: ART.whale,
       blurb: "Open water beyond the fjord mouth. Raids, escorts, gales, and ships that do not come home.",
       danger: true,
+      lockedHint: "The whale-road stays closed until Saltvik has a claimed longship.",
     },
   };
 
   const GEAR = {
     weapons: {
-      belt_knife: { name: "Belt Knife", dmg: 0, cost: 0 },
-      chipped_axe: { name: "Chipped Axe", dmg: 3, cost: 18 },
-      iron_seax: { name: "Iron Seax", dmg: 5, cost: 28 },
-      dane_axe: { name: "Bearded Dane-Axe", dmg: 8, cost: 55 },
-      ulfberht: { name: "Ulfberht Blade", dmg: 11, cost: 95 },
-      barrow_spear: { name: "Barrow-Forged Spear", dmg: 13, cost: 0 },
+      belt_knife: { name: "Belt Knife", dmg: 0, strike: 8, heavy: 14, cost: 0 },
+      chipped_axe: { name: "Chipped Axe", dmg: 2, strike: 11, heavy: 20, cost: 18 },
+      iron_seax: { name: "Iron Seax", dmg: 4, strike: 13, heavy: 23, cost: 28 },
+      dane_axe: { name: "Bearded Dane-Axe", dmg: 7, strike: 16, heavy: 28, cost: 55 },
+      ulfberht: { name: "Ulfberht Blade", dmg: 10, strike: 19, heavy: 32, cost: 95 },
+      barrow_spear: { name: "Barrow-Forged Spear", dmg: 12, strike: 21, heavy: 34, cost: 0 },
     },
     armors: {
       wool: { name: "Wool Tunic", armor: 0, cost: 0 },
@@ -131,25 +139,66 @@
   };
 
   const ENEMIES = {
-    challenger: { name: "Hall Challenger", title: "A man who laughed too late", hp: 32, art: ART.hird, intents: heavySet(14, 11, 6) },
-    huscarl: { name: "Skarde's Huscarls", title: "House-men with paid iron", hp: 40, art: ART.wall, intents: heavySet(16, 12, 7) },
-    berserker: { name: "Berserker", title: "Foam at the mouth, no shield", hp: 38, art: ART.knives, intents: [{ id: "heavy", text: "Winding up a reckless cleave", dmg: 18 }, { id: "lunge", text: "Lunging for the throat", dmg: 14 }, { id: "heavy", text: "Howling into a second blow", dmg: 16 }] },
-    raider: { name: "Skerry Raiders", title: "Fog-born thieves with spears", hp: 36, art: ART.board, intents: heavySet(15, 12, 7) },
-    wolves: { name: "Timber Wolves", title: "Yellow-eyed hunger", hp: 34, art: ART.wolves, intents: [{ id: "lunge", text: "Lunging for the throat", dmg: 13 }, { id: "heavy", text: "Winding up a bone-cracking bite", dmg: 15 }, { id: "lock", text: "Circling to cut off retreat", dmg: 6 }] },
-    whitewolf: { name: "White Wolf of Birchwood", title: "The fjord's pale terror", hp: 52, art: ART.whiteWolf, boss: true, intents: [{ id: "lunge", text: "Lunging for the throat", dmg: 16 }, { id: "heavy", text: "Winding up a killing bite", dmg: 19 }, { id: "lock", text: "Circling the wounded", dmg: 8 }] },
-    draugr: { name: "Barrow Draugr", title: "Dead that will not lie down", hp: 42, art: ART.barrowDeep, cursed: true, intents: [{ id: "curse", text: "Drawing cursed barrow-frost", dmg: 14 }, { id: "heavy", text: "Winding up a grave-cold cleave", dmg: 17 }, { id: "lunge", text: "Lunging with dead hands", dmg: 12 }] },
-    barrowking: { name: "Barrow King", title: "The mound's seated hunger", hp: 60, art: ART.barrowKing, cursed: true, boss: true, intents: [{ id: "curse", text: "Drawing cursed barrow-frost", dmg: 16 }, { id: "heavy", text: "Winding up a grave-cold cleave", dmg: 20 }, { id: "lunge", text: "Lunging with dead hands", dmg: 14 }] },
-    outlaw: { name: "Outlaw Archers", title: "Men who live by other men's stores", hp: 34, art: ART.birch, intents: [{ id: "lunge", text: "Drawing and loosing", dmg: 12 }, { id: "heavy", text: "Winding up a close axe rush", dmg: 15 }, { id: "lock", text: "Taking cover behind timber", dmg: 6 }] },
-    assassin: { name: "Hall Assassin", title: "A knife that smiled at supper", hp: 36, art: ART.spy, intents: [{ id: "lunge", text: "Lunging for the throat", dmg: 15 }, { id: "heavy", text: "Winding up a hidden cleave", dmg: 16 }, { id: "lock", text: "Feinting behind a bench", dmg: 7 }] },
-    champion: { name: "Rival Champion", title: "Skarde's chosen shield", hp: 46, art: ART.champion, intents: heavySet(17, 13, 8) },
-    skarde: { name: "Jarl Skarde", title: "Wolf-cloak of Ravenstead", hp: 58, art: ART.champion, boss: true, intents: heavySet(18, 14, 8) },
+    challenger: { name: "Hall Challenger", title: "A man who laughed too late", hp: 72, armor: 2, art: ART.hird, intents: hallSet(16, 12, 8) },
+    huscarl: { name: "Skarde's Huscarls", title: "House-men with paid iron", hp: 124, armor: 4, art: ART.wall, intents: hallSet(18, 14, 9) },
+    berserker: { name: "Berserker", title: "Foam at the mouth, no shield", hp: 112, armor: 1, art: ART.knives, intents: [
+      { id: "rage", text: "Gathering battle rage", dmg: 8 },
+      { id: "heavy", text: "Winding up a reckless cleave", dmg: 20 },
+      { id: "flurry", text: "Breaking into a frenzied flurry", dmg: 15 },
+    ] },
+    raider: { name: "Skerry Raiders", title: "Fog-born thieves with spears", hp: 98, armor: 2, art: ART.board, intents: hallSet(17, 13, 8) },
+    wolves: { name: "Timber Wolves", title: "Yellow-eyed hunger", hp: 88, armor: 1, art: ART.wolves, intents: [
+      { id: "flurry", text: "Breaking into a snapping flurry", dmg: 14 },
+      { id: "heavy", text: "Winding up a bone-cracking bite", dmg: 17 },
+      { id: "brace", text: "Circling in a low, guarded crouch", dmg: 7 },
+    ] },
+    whitewolf: { name: "White Wolf of Birchwood", title: "The fjord's pale terror", hp: 186, armor: 3, art: ART.whiteWolf, boss: true, intents: [
+      { id: "flurry", text: "Breaking into a killing flurry", dmg: 16 },
+      { id: "heavy", text: "Winding up a killing bite", dmg: 21 },
+      { id: "rage", text: "Gathering a pale hunting rage", dmg: 9 },
+    ], phase2: [
+      { id: "rage", text: "Gathering a blood-mad hunting rage", dmg: 11 },
+      { id: "flurry", text: "Breaking into a desperate flurry", dmg: 18 },
+      { id: "heavy", text: "Winding up a last killing bite", dmg: 23 },
+    ], phaseBeat: "The White Wolf's shoulder opens, and the pale terror stops circling. Foam strings from its jaws. It comes on as if the wound were only permission." },
+    draugr: { name: "Barrow Draugr", title: "Dead that will not lie down", hp: 132, armor: 3, art: ART.barrowDeep, cursed: true, intents: [
+      { id: "curse", text: "Gathering cursed barrow-frost", dmg: 14 },
+      { id: "heavy", text: "Winding up a grave-cold cleave", dmg: 18 },
+      { id: "brace", text: "Locking into a dead counter-stance", dmg: 8 },
+    ] },
+    barrowking: { name: "Barrow King", title: "The mound's seated hunger", hp: 214, armor: 5, art: ART.barrowKing, cursed: true, boss: true, intents: [
+      { id: "curse", text: "Gathering cursed barrow-frost", dmg: 16 },
+      { id: "heavy", text: "Winding up a grave-cold cleave", dmg: 21 },
+      { id: "brace", text: "Settling into a grave counter-stance", dmg: 9 },
+    ], phase2: [
+      { id: "curse", text: "Gathering a deeper barrow-dread", dmg: 18 },
+      { id: "flurry", text: "Breaking into a dead-handed flurry", dmg: 16 },
+      { id: "heavy", text: "Winding up a crown-breaking cleave", dmg: 23 },
+    ], phaseBeat: "The Barrow King rises off the seat. Grave-dust falls from the crown. The cold in the chamber thickens until breath smokes like a wound." },
+    outlaw: { name: "Outlaw Archers", title: "Men who live by other men's stores", hp: 86, armor: 1, art: ART.birch, intents: [
+      { id: "flurry", text: "Loosing a ragged flurry of shafts", dmg: 13 },
+      { id: "heavy", text: "Winding up a close axe rush", dmg: 16 },
+      { id: "brace", text: "Taking cover in a timber counter-stance", dmg: 7 },
+    ] },
+    assassin: { name: "Hall Assassin", title: "A knife that smiled at supper", hp: 90, armor: 2, art: ART.spy, intents: [
+      { id: "flurry", text: "Breaking into a knife flurry", dmg: 15 },
+      { id: "heavy", text: "Winding up a hidden cleave", dmg: 17 },
+      { id: "brace", text: "Feinting behind a bench in counter-stance", dmg: 8 },
+    ] },
+    champion: { name: "Rival Champion", title: "Skarde's chosen shield", hp: 142, armor: 4, art: ART.champion, intents: hallSet(19, 15, 10) },
+    skarde: { name: "Jarl Skarde", title: "Wolf-cloak of Ravenstead", hp: 232, armor: 6, art: ART.champion, boss: true, intents: hallSet(20, 16, 10), phase2: [
+      { id: "rage", text: "Gathering a jarl's battle rage", dmg: 12 },
+      { id: "heavy", text: "Winding up a wolf-cloak cleave", dmg: 23 },
+      { id: "flurry", text: "Breaking into a hall-born flurry", dmg: 17 },
+      { id: "brace", text: "Locking into a paid counter-stance", dmg: 11 },
+    ], phaseBeat: "Skarde spits blood and laughs once. The wolf-cloak comes off his shoulder. What stands now is not a host. It is a man who means to finish the feud himself." },
   };
 
-  function heavySet(heavy, lunge, lock) {
+  function hallSet(heavy, flurry, brace) {
     return [
-      { id: "heavy", text: "Winding up a heavy axe cleave", dmg: heavy },
-      { id: "lunge", text: "Lunging for the throat", dmg: lunge },
-      { id: "lock", text: "Locking shields", dmg: lock },
+      { id: "heavy", text: "Winding up a heavy blow", dmg: heavy },
+      { id: "flurry", text: "Breaking into a frenzied flurry", dmg: flurry },
+      { id: "brace", text: "Locking into a shield-wall counter-stance", dmg: brace },
     ];
   }
 

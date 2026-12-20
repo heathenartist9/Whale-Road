@@ -20,9 +20,12 @@
     return "Sworn";
   }
 
+  function weaponOf(state) {
+    return W().GEAR.weapons[state.gear.weapon] || W().GEAR.weapons.belt_knife;
+  }
+
   function weaponBonus(state) {
-    const g = W().GEAR.weapons[state.gear.weapon] || W().GEAR.weapons.belt_knife;
-    let dmg = g.dmg;
+    let dmg = weaponOf(state).dmg || 0;
     if (state.origin === "housecarl") dmg += 2;
     return dmg;
   }
@@ -34,27 +37,49 @@
     return armor;
   }
 
+  function enemyArmor(state) {
+    const def = W().ENEMIES[state.battle.enemyId] || {};
+    let armor = def.armor || 0;
+    if (state.battle.status.guardbreak > 0) armor = 0;
+    return armor;
+  }
+
+  function intentsFor(def, phase2) {
+    if (phase2 && def.phase2 && def.phase2.length) return def.phase2;
+    return def.intents;
+  }
+
   function startBattle(state, enemyId) {
     const def = W().ENEMIES[enemyId];
     if (!def) return null;
     state.battleStart = snapshotCombat(state);
+    const intents = intentsFor(def, false);
     state.battle = {
       enemyId: enemyId,
       name: def.name,
       title: def.title,
       hp: def.hp,
       maxHp: def.hp,
+      armor: def.armor || 0,
       art: def.art,
       cursed: !!def.cursed,
       boss: !!def.boss,
-      intent: def.intents[0],
+      intent: intents[0],
       intentIndex: 0,
       log: [def.name + " comes on. Read the intent, then choose your steel."],
       cryUsed: false,
       over: false,
       won: false,
       lost: false,
+      phase2: false,
+      turn: 0,
       status: { bleed: 0, stagger: 0, guardbreak: 0, frost: 0 },
+      player: {
+        counterOpening: 0,
+        bleed: 0,
+        exhausted: state.stamina < 15,
+        ward: state.ward || 0,
+      },
     };
     state.recovery = null;
     state.death = null;
@@ -67,28 +92,76 @@
       stamina: state.stamina,
       legendary: state.legendary,
       provisions: Object.assign({}, state.provisions),
+      ward: state.ward || 0,
       battle: null,
     };
   }
 
   function log(state, line) {
     state.battle.log.unshift(line);
-    state.battle.log = state.battle.log.slice(0, 6);
+    state.battle.log = state.battle.log.slice(0, 7);
+  }
+
+  function refreshExhausted(state) {
+    const b = state.battle;
+    if (!b) return;
+    b.player.exhausted = state.stamina < 15;
+    b.player.ward = state.ward || 0;
   }
 
   function nextIntent(state) {
     const def = W().ENEMIES[state.battle.enemyId];
-    state.battle.intentIndex = (state.battle.intentIndex + 1) % def.intents.length;
-    state.battle.intent = def.intents[state.battle.intentIndex];
+    const intents = intentsFor(def, state.battle.phase2);
+    state.battle.intentIndex = (state.battle.intentIndex + 1) % intents.length;
+    state.battle.intent = intents[state.battle.intentIndex];
   }
 
-  function hurt(state, raw) {
+  function maybePhase2(state) {
+    const b = state.battle;
+    const def = W().ENEMIES[b.enemyId];
+    if (!b.boss || b.phase2 || b.hp <= 0) return;
+    if (b.hp > Math.floor(b.maxHp / 2)) return;
+    b.phase2 = true;
+    b.intentIndex = 0;
+    b.intent = intentsFor(def, true)[0];
+    log(state, def.phaseBeat || (b.name + " changes. The fight grows meaner."));
+  }
+
+  function hurtPlayer(state, raw) {
     let dmg = Math.max(1, raw - armorValue(state));
     if (state.battle && state.battle.status.guardbreak > 0) {
       dmg = raw;
-      state.battle.status.guardbreak -= 1;
+    }
+    if (state.ward > 0) {
+      dmg = Math.max(1, dmg - 3);
     }
     state.life = clamp(state.life - dmg, 0, state.maxLife);
+    return dmg;
+  }
+
+  function dealToEnemy(state, raw) {
+    const b = state.battle;
+    let dmg = Math.max(1, raw - enemyArmor(state));
+    if (b.status.guardbreak > 0) {
+      dmg = Math.max(1, raw);
+      b.status.guardbreak -= 1;
+    }
+    b.hp = Math.max(0, b.hp - dmg);
+    return dmg;
+  }
+
+  function applyOpening(state, dmg) {
+    const b = state.battle;
+    if (b.player.counterOpening > 0) {
+      dmg = Math.round(dmg * 1.5);
+      b.player.counterOpening = 0;
+      state.stamina = clamp(state.stamina + 10, 0, state.maxStamina);
+      log(state, "Counter Opening! The blow lands harder and breath returns.");
+    }
+    if (b.player.exhausted) {
+      dmg = Math.max(1, Math.round(dmg * 0.55));
+      log(state, "You are exhausted. The blow loses force.");
+    }
     return dmg;
   }
 
@@ -105,6 +178,7 @@
     state.silver += silver;
     if (b.enemyId === "wolves" || b.enemyId === "whitewolf") state.provisions.pelts += b.boss ? 3 : 1;
     if (b.boss) state.bosses[b.enemyId] = true;
+    if (state.ward > 0) state.ward -= 1;
     state.recovery = {
       bound: false,
       silver: silver,
@@ -113,60 +187,80 @@
     log(state, "The enemy breaks. Silver and renown are yours if you can stand.");
   }
 
-  function enemyTurn(state, guarded, feinted) {
+  function enemyTurn(state, guarded, feinted, interrupted) {
     const b = state.battle;
     if (!b || b.hp <= 0) return;
+    if (b.status.bleed > 0) {
+      b.hp = Math.max(0, b.hp - 5);
+      b.status.bleed -= 1;
+      log(state, "Bleed takes another 5 from " + b.name + ".");
+      if (b.hp <= 0) { win(state); return; }
+    }
+    if (interrupted) {
+      log(state, b.name + "'s gathering is broken. The intent dies unfinished.");
+      nextIntent(state);
+      refreshExhausted(state);
+      return;
+    }
     if (b.status.stagger > 0) {
       b.status.stagger -= 1;
       log(state, b.name + " is staggered and loses the beat.");
       nextIntent(state);
+      refreshExhausted(state);
       return;
     }
-    if (b.status.bleed > 0) {
-      b.hp = Math.max(0, b.hp - 4);
-      b.status.bleed -= 1;
-      log(state, "Bleed takes another 4 from " + b.name + ".");
-      if (b.hp <= 0) { win(state); return; }
-    }
-    let dmg = b.intent.dmg;
-    if (b.cursed && (state.kindred.volva >= 4 || state.gear.relic === "volva_charm" || state.origin === "volva")) {
+
+    const intent = b.intent;
+    let dmg = intent.dmg;
+    if (b.cursed && (state.kindred.volva >= 4 || state.gear.relic === "volva_charm" || state.origin === "volva" || state.ward > 0)) {
       dmg = Math.max(3, dmg - 5);
     }
+
     if (guarded) {
       const factor = state.god === "tyr" ? 0.18 : 0.32;
       dmg = Math.max(1, Math.round(dmg * factor));
-      if (b.intent.id !== "heavy") {
-        b.hp = Math.max(0, b.hp - 4);
-        log(state, "You catch the blow and answer with a short cut.");
-      } else {
-        log(state, "The heavy blow hammers the shield. You hold.");
-      }
-    } else if (feinted && (b.intent.id === "heavy" || state.god === "odin")) {
+      log(state, intent.id === "heavy" ? "The heavy blow hammers the shield. You hold." : "You raise the shield and catch the worst of it.");
+    } else if (feinted && intent.id === "heavy") {
       dmg = 0;
-      b.hp = Math.max(0, b.hp - 10);
-      log(state, "You slip the blow and open a counter.");
+      b.player.counterOpening = 1;
+      log(state, "You slip the heavy blow. Counter Opening!");
+    } else if (feinted && intent.id === "brace") {
+      dmg = 0;
+      b.status.guardbreak = 2;
+      log(state, "You crack the guard. Guard-Broken!");
+    } else if (feinted && (intent.id === "flurry" || state.god === "odin")) {
+      dmg = Math.max(1, Math.round(dmg * 0.4));
+      log(state, "You evade most of the rush.");
     } else if (feinted) {
       dmg = Math.max(2, Math.round(dmg * 0.55));
       log(state, "You evade late. The strike still glances in.");
     } else {
-      log(state, b.name + " " + b.intent.text.toLowerCase() + ".");
+      log(state, b.name + " " + intent.text.toLowerCase() + ".");
     }
+
     if (state.kindred.hird >= 4 && dmg > 6) {
       dmg = Math.max(1, dmg - 4);
       log(state, "A housecarl takes part of the blow beside you.");
     }
     if (dmg > 0) {
-      const dealt = hurt(state, dmg);
+      const dealt = hurtPlayer(state, dmg);
       log(state, "You take " + dealt + ".");
     }
-    if (b.intent.id === "curse") {
-      b.status.frost = 2;
-      state.stamina = clamp(state.stamina - 8, 0, state.maxStamina);
-      log(state, "Barrow-frost bites. Stamina drains.");
+    if (!guarded && intent.id === "flurry") {
+      b.player.bleed = 2;
+      log(state, "The flurry opens a bleed.");
     }
-    if (b.intent.id === "lunge" && state.god !== "tyr" && Math.random() < 0.35) {
-      b.status.bleed = 2;
-      log(state, "The lunge opens a bleed.");
+    if (intent.id === "curse" || intent.id === "rage") {
+      if (intent.id === "curse") {
+        b.status.frost = 2;
+        state.stamina = clamp(state.stamina - 8, 0, state.maxStamina);
+        log(state, "Barrow-frost or dread bites. Stamina drains.");
+      }
+    }
+    if (b.player.bleed > 0) {
+      state.life = clamp(state.life - 4, 0, state.maxLife);
+      b.player.bleed -= 1;
+      log(state, "Bleed takes 4 from you.");
     }
     if (b.hp <= 0) { win(state); return; }
     if (state.life <= 0) {
@@ -177,7 +271,9 @@
       return;
     }
     if (b.status.frost > 0) b.status.frost -= 1;
+    maybePhase2(state);
     nextIntent(state);
+    refreshExhausted(state);
   }
 
   function act(state, action, key) {
@@ -185,32 +281,44 @@
     if (!b || b.over) return { ok: false, reason: "No fight." };
     let guarded = false;
     let feinted = false;
+    let interrupted = false;
+    const weapon = weaponOf(state);
     const bonus = weaponBonus(state);
+    b.turn += 1;
+    refreshExhausted(state);
 
     if (action === "strike") {
       if (state.stamina < 8) return { ok: false, reason: "Not enough stamina." };
       state.stamina -= 8;
-      const dmg = 9 + bonus;
-      b.hp = Math.max(0, b.hp - dmg);
+      let dmg = applyOpening(state, (weapon.strike || 11) + bonus);
+      dmg = dealToEnemy(state, dmg);
       log(state, "You strike for " + dmg + ".");
     } else if (action === "heavy") {
-      if (state.stamina < 22) return { ok: false, reason: "Not enough stamina." };
-      state.stamina -= 22;
-      let dmg = 16 + bonus + (state.god === "thor" ? 5 : 0);
-      if (b.intent.id === "lock") {
-        dmg += 5;
-        b.status.guardbreak = 1;
-        b.status.stagger = 1;
+      if (state.stamina < 32) return { ok: false, reason: "Heavy Cleave needs 32 stamina." };
+      state.stamina -= 32;
+      let dmg = (weapon.heavy || 20) + bonus + (state.god === "thor" ? 4 : 0);
+      dmg = applyOpening(state, dmg);
+      if (b.intent.id === "brace") {
+        dmg = Math.max(1, Math.round(dmg * 0.35));
+        dmg = dealToEnemy(state, dmg);
+        log(state, "Heavy Cleave rebounds off the counter-stance for " + dmg + ".");
+        const counter = hurtPlayer(state, 10 + (b.armor || 0));
+        log(state, "The braced foe answers. You take " + counter + ".");
+      } else {
+        if (b.intent.id === "rage" || b.intent.id === "curse") {
+          interrupted = true;
+          b.status.stagger = 1;
+        }
+        dmg = dealToEnemy(state, dmg);
+        log(state, "Heavy cleave for " + dmg + ".");
       }
-      b.hp = Math.max(0, b.hp - dmg);
-      log(state, "Heavy cleave for " + dmg + ". The guard splits.");
     } else if (action === "guard") {
       guarded = true;
       state.stamina = clamp(state.stamina + 18, 0, state.maxStamina);
       log(state, "You raise the shield and catch breath.");
     } else if (action === "feint") {
-      if (state.stamina < 14) return { ok: false, reason: "Not enough stamina." };
-      state.stamina -= 14;
+      if (state.stamina < 12) return { ok: false, reason: "Not enough stamina." };
+      state.stamina -= 12;
       feinted = true;
       log(state, "You feint and watch the telegraphed blow.");
     } else if (action === "provision") {
@@ -221,14 +329,19 @@
       if (state.legendary < 20) return { ok: false, reason: "Not yet Blooded." };
       if (b.cryUsed) return { ok: false, reason: "The cry is spent." };
       b.cryUsed = true;
-      const dmg = 20 + Math.floor(state.legendary / 20) + bonus;
-      b.hp = Math.max(0, b.hp - dmg);
-      b.status.stagger = 1;
+      let dmg = 18 + Math.floor(state.legendary / 20) + bonus;
+      if (b.intent.id === "rage" || b.intent.id === "curse") {
+        interrupted = true;
+        b.status.stagger = 1;
+      }
+      dmg = dealToEnemy(state, dmg);
       log(state, "Legendary cry and strike for " + dmg + ".");
     } else return { ok: false, reason: "Unknown action." };
 
+    refreshExhausted(state);
     if (b.hp <= 0) { win(state); return { ok: true }; }
-    enemyTurn(state, guarded, feinted);
+    maybePhase2(state);
+    enemyTurn(state, guarded, feinted, interrupted);
     return { ok: true };
   }
 
@@ -237,6 +350,7 @@
     state.provisions[key] -= 1;
     if (key === "poultice") {
       state.life = clamp(state.life + 28, 0, state.maxLife);
+      if (state.battle) state.battle.player.bleed = 0;
       return { ok: true, note: "Yarrow slows the bleeding." };
     }
     if (key === "mead") {
@@ -271,8 +385,22 @@
     state.stamina = state.battleStart.stamina;
     state.legendary = state.battleStart.legendary;
     state.provisions = Object.assign({}, state.battleStart.provisions);
+    state.ward = state.battleStart.ward || 0;
     state.death = null;
     startBattle(state, enemyId);
+  }
+
+  function statusPills(state) {
+    const pills = [];
+    const b = state.battle;
+    if (!b) return pills;
+    if (b.player.counterOpening) pills.push("Counter Opening");
+    if (b.status.guardbreak) pills.push("Guard-Broken");
+    if (b.player.bleed || b.status.bleed) pills.push("Bleeding");
+    if (b.player.exhausted) pills.push("Exhausted");
+    if (state.ward > 0 || b.player.ward) pills.push("Völva's Ward");
+    if (b.phase2) pills.push("Phase 2");
+    return pills;
   }
 
   root.SagaRpg = {
@@ -286,5 +414,6 @@
     retryBattle: retryBattle,
     weaponBonus: weaponBonus,
     armorValue: armorValue,
+    statusPills: statusPills,
   };
 })(window);
