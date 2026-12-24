@@ -1,0 +1,436 @@
+(function (global) {
+  "use strict";
+  const GC = global.GC;
+
+  const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+  const REDS = { 1: 1, 3: 1, 5: 1, 7: 1, 9: 1, 12: 1, 14: 1, 16: 1, 18: 1, 19: 1, 21: 1, 23: 1, 25: 1, 27: 1, 30: 1, 32: 1, 34: 1, 36: 1 };
+
+  let root = null;
+  let chip = 25;
+  let bets = [];
+  let history = [];
+  let lastBets = [];
+  let spinning = false;
+  let mode = "straight";
+  let pending = [];
+  let callout = "Place bets, then spin.";
+  let angle = 0;
+  let ballAngle = 0;
+  let ballR = 0.78;
+  let raf = 0;
+  let canvas, ctx;
+
+  function colorOf(n) {
+    if (n === 0) return "green";
+    return REDS[n] ? "red" : "black";
+  }
+
+  function pocketColor(n) {
+    if (n === 0) return "#0d7a3e";
+    return REDS[n] ? "#b4232c" : "#161616";
+  }
+
+  function drawWheel() {
+    if (!canvas || !ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const R = w * 0.48;
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    const slice = (Math.PI * 2) / 37;
+    for (let i = 0; i < 37; i++) {
+      const a0 = i * slice - Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, R, a0, a0 + slice);
+      ctx.closePath();
+      ctx.fillStyle = pocketColor(WHEEL[i]);
+      ctx.fill();
+      ctx.strokeStyle = "#d4af37";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.save();
+      ctx.rotate(a0 + slice / 2);
+      ctx.fillStyle = "#f6efe4";
+      ctx.font = "bold " + Math.floor(w * 0.045) + "px Palatino, serif";
+      ctx.textAlign = "center";
+      ctx.fillText(String(WHEEL[i]), R * 0.82, 4);
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.42, 0, Math.PI * 2);
+    ctx.fillStyle = "#3a2a12";
+    ctx.fill();
+    ctx.strokeStyle = "#f0d78c";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+
+    const br = R * ballR;
+    const bx = cx + Math.cos(ballAngle) * br;
+    const by = cy + Math.sin(ballAngle) * br;
+    ctx.beginPath();
+    ctx.arc(bx, by, Math.max(5, w * 0.022), 0, Math.PI * 2);
+    ctx.fillStyle = "#f4efe2";
+    ctx.fill();
+    ctx.strokeStyle = "#cbbba4";
+    ctx.stroke();
+  }
+
+  function resizeCanvas() {
+    if (!canvas) return;
+    const size = Math.floor(Math.min(196, root.clientWidth - 24) * (window.devicePixelRatio || 1));
+    canvas.width = size;
+    canvas.height = size;
+    canvas.style.width = size / (window.devicePixelRatio || 1) + "px";
+    canvas.style.height = size / (window.devicePixelRatio || 1) + "px";
+    drawWheel();
+  }
+
+  function totalBet() {
+    return bets.reduce((s, b) => s + b.amount, 0);
+  }
+
+  function place(kind, numbers, payout) {
+    if (spinning) return;
+    if (!GC.takeBet(chip)) {
+      GC.toast("Not enough bankroll.");
+      return;
+    }
+    bets.push({ kind, numbers: numbers.slice(), payout, amount: chip });
+    GC.AudioFX.chip();
+    callout = kind + " " + numbers.join("-") + " · " + GC.money(chip);
+    render(true);
+  }
+
+  function undo() {
+    if (spinning || !bets.length) return;
+    const last = bets.pop();
+    GC.addBankroll(last.amount);
+    render(true);
+  }
+
+  function clearBets() {
+    if (spinning) return;
+    const t = totalBet();
+    bets = [];
+    pending = [];
+    if (t) GC.addBankroll(t);
+    render(true);
+  }
+
+  function doubleBets() {
+    if (spinning || !bets.length) return;
+    const t = totalBet();
+    if (!GC.takeBet(t)) {
+      GC.toast("Not enough bankroll to double.");
+      return;
+    }
+    bets = bets.concat(bets.map((b) => Object.assign({}, b, { numbers: b.numbers.slice() })));
+    render(true);
+  }
+
+  function rebet() {
+    if (spinning || !lastBets.length) return;
+    const t = lastBets.reduce((s, b) => s + b.amount, 0);
+    if (!GC.canAfford(t)) {
+      GC.toast("Not enough bankroll to rebet.");
+      return;
+    }
+    lastBets.forEach((b) => {
+      GC.takeBet(b.amount);
+      bets.push({ kind: b.kind, numbers: b.numbers.slice(), payout: b.payout, amount: b.amount });
+    });
+    render(true);
+  }
+
+  function adjacent(a, b) {
+    if (a === 0) return b >= 1 && b <= 3;
+    if (b === 0) return a >= 1 && a <= 3;
+    const ra = Math.ceil(a / 3);
+    const rb = Math.ceil(b / 3);
+    const ca = (a - 1) % 3;
+    const cb = (b - 1) % 3;
+    return (ra === rb && Math.abs(ca - cb) === 1) || (ca === cb && Math.abs(ra - rb) === 1);
+  }
+
+  function isCorner(nums) {
+    if (nums.length !== 4) return false;
+    const s = nums.slice().sort((a, b) => a - b);
+    const a = s[0];
+    if (a < 1 || a > 32) return false;
+    if (a % 3 === 0) return false;
+    return s[0] + 1 === s[1] && s[0] + 3 === s[2] && s[0] + 4 === s[3];
+  }
+
+  function onNumber(n) {
+    if (spinning) return;
+    if (mode === "straight") {
+      place("Straight", [n], 35);
+      return;
+    }
+    pending.push(n);
+    if (mode === "split") {
+      if (pending.length === 2) {
+        if (adjacent(pending[0], pending[1]) && pending[0] !== pending[1]) place("Split", pending.slice(), 17);
+        else GC.toast("Pick two adjacent numbers.");
+        pending = [];
+      } else GC.toast("Tap the second split number.");
+    } else if (mode === "corner") {
+      if (pending.length === 1) {
+        const a = pending[0];
+        if (a >= 1 && a <= 32 && a % 3 !== 0) {
+          place("Corner", [a, a + 1, a + 3, a + 4], 8);
+        } else GC.toast("Tap the lowest number of a corner.");
+        pending = [];
+      }
+    }
+  }
+
+  function settle(winNum) {
+    let payout = 0;
+    const lines = [];
+    bets.forEach((b) => {
+      if (b.numbers.indexOf(winNum) !== -1) {
+        const pay = b.amount * (b.payout + 1);
+        payout += pay;
+        lines.push(b.kind + " +" + GC.money(b.amount * b.payout));
+      }
+    });
+    const stake = totalBet();
+    if (payout) GC.addBankroll(payout);
+    const net = payout - stake;
+    GC.recordPlay("roulette", net, Math.max(0, net));
+    lastBets = bets.map((b) => ({ kind: b.kind, numbers: b.numbers.slice(), payout: b.payout, amount: b.amount }));
+    bets = [];
+    history.unshift(winNum);
+    history = history.slice(0, 12);
+    const col = colorOf(winNum);
+    callout =
+      "Winning pocket " +
+      winNum +
+      " " +
+      col.toUpperCase() +
+      (lines.length ? " · " + lines.join(" · ") + " · Net " + (net >= 0 ? "+" : "") + GC.money(net) : " · No winning bets · Net " + GC.money(net));
+    if (net > 0) GC.AudioFX.win();
+    else GC.AudioFX.lose();
+  }
+
+  function spin() {
+    if (spinning) return;
+    if (!bets.length) {
+      GC.toast("Place a bet first.");
+      return;
+    }
+    spinning = true;
+    const winNum = Math.floor(Math.random() * 37);
+    const idx = WHEEL.indexOf(winNum);
+    const slice = (Math.PI * 2) / 37;
+    const start = performance.now();
+    const dur = 4200;
+    const startAngle = angle;
+    const startBall = ballAngle;
+    const targetAngle = startAngle + Math.PI * 8 + Math.random() * Math.PI;
+    const pocketAngle = idx * slice + slice / 2 - Math.PI / 2;
+    const targetBall = targetAngle + pocketAngle;
+    let lastTick = 0;
+    GC.AudioFX.spin();
+
+    function frame(now) {
+      const t = Math.min(1, (now - start) / dur);
+      const ease = 1 - Math.pow(1 - t, 3);
+      angle = startAngle + (targetAngle - startAngle) * ease;
+      ballAngle = startBall - (startBall + Math.PI * 10 - targetBall) * ease;
+      ballR = 0.86 - 0.22 * ease;
+      if (now - lastTick > 90 + t * 180) {
+        GC.AudioFX.tick();
+        lastTick = now;
+      }
+      drawWheel();
+      if (t < 1) raf = requestAnimationFrame(frame);
+      else {
+        ballR = 0.62;
+        angle = targetAngle;
+        ballAngle = targetBall;
+        drawWheel();
+        GC.AudioFX.drop();
+        settle(winNum);
+        spinning = false;
+        render(true);
+      }
+    }
+    raf = requestAnimationFrame(frame);
+    render(true);
+  }
+
+  function numBtn(n) {
+    return '<button class="num ' + colorOf(n) + '" data-num="' + n + '" type="button">' + n + "</button>";
+  }
+
+  function render(keepCanvas) {
+    if (!root) return;
+    if (!keepCanvas || !root.querySelector("#roulette-canvas")) {
+      let nums = "";
+      for (let row = 0; row < 12; row++) {
+        const a = row * 3 + 1;
+        nums += numBtn(a) + numBtn(a + 1) + numBtn(a + 2);
+        const col = 3 - (row % 3);
+        // columns: 3,6,9... / 2,5,8 / 1,4,7 — after each row of 3, show column bet for that row's right? 
+        // Standard: each row is 1,2,3 then 2:1 for column of 3s.
+        nums += '<button class="zone col-bet" data-out="col' + ((row % 3) + 1) + '" type="button">2:1</button>';
+      }
+      // Wait, column mapping: after row of 1,2,3 the 2:1 is column 3 (numbers 3,6,9).
+      // I'll rebuild more carefully below.
+      root.innerHTML =
+        '<div class="felt roulette-felt">' +
+        '<div class="wheel-wrap"><canvas id="roulette-canvas" width="280" height="280"></canvas></div>' +
+        '<div class="history">' +
+        history.map((n) => '<span class="hist-pill ' + colorOf(n) + '">' + n + "</span>").join("") +
+        "</div>" +
+        '<div class="banner">' +
+        callout +
+        "</div>" +
+        '<div class="mode-row">' +
+        '<button class="btn' +
+        (mode === "straight" ? " gold" : "") +
+        '" data-mode="straight" type="button">Straight</button>' +
+        '<button class="btn' +
+        (mode === "split" ? " gold" : "") +
+        '" data-mode="split" type="button">Split</button>' +
+        '<button class="btn' +
+        (mode === "corner" ? " gold" : "") +
+        '" data-mode="corner" type="button">Corner</button></div>' +
+        '<div class="rt-zero">' +
+        numBtn(0) +
+        "</div>" +
+        '<div class="rt-grid" id="rt-grid"></div>' +
+        '<div class="out-row">' +
+        '<button class="zone" data-out="d1" type="button"><span class="lbl">1st 12</span><span class="sub">2:1</span></button>' +
+        '<button class="zone" data-out="d2" type="button"><span class="lbl">2nd 12</span><span class="sub">2:1</span></button>' +
+        '<button class="zone" data-out="d3" type="button"><span class="lbl">3rd 12</span><span class="sub">2:1</span></button></div>' +
+        '<div class="even-row">' +
+        '<button class="zone" data-out="low" type="button">1–18</button>' +
+        '<button class="zone" data-out="even" type="button">Even</button>' +
+        '<button class="zone" data-out="red" type="button">Red</button>' +
+        '<button class="zone" data-out="black" type="button">Black</button>' +
+        '<button class="zone" data-out="odd" type="button">Odd</button>' +
+        '<button class="zone" data-out="high" type="button">19–36</button></div>' +
+        '<div class="small muted center">On table ' +
+        GC.money(totalBet()) +
+        "</div></div>" +
+        '<div class="action-dock">' +
+        GC.chipButtons(chip) +
+        '<div class="ctrl-3">' +
+        '<button class="btn" id="rt-undo" type="button">Undo</button>' +
+        '<button class="btn" id="rt-clear" type="button">Clear</button>' +
+        '<button class="btn" id="rt-double" type="button">2x Double</button></div>' +
+        '<div class="ctrl-3" style="margin-top:6px">' +
+        '<button class="btn" id="rt-rebet" type="button">Rebet</button>' +
+        '<button class="btn gold" id="rt-spin" type="button" style="grid-column:span 2">Spin</button></div></div>';
+
+      const grid = root.querySelector("#rt-grid");
+      let html = "";
+      for (let row = 0; row < 12; row++) {
+        const a = 1 + row * 3;
+        html += numBtn(a) + numBtn(a + 1) + numBtn(a + 2);
+        html += '<button class="zone col-bet" data-out="col3" type="button">2:1</button>';
+      }
+      // That's wrong - all column buttons would be col3. Need three column buttons at bottom instead for mobile.
+      html = "";
+      for (let n = 1; n <= 36; n++) html += numBtn(n);
+      html +=
+        '<button class="zone col-bet" data-out="col1" type="button">2:1<br>1</button>' +
+        '<button class="zone col-bet" data-out="col2" type="button">2:1<br>2</button>' +
+        '<button class="zone col-bet" data-out="col3" type="button">2:1<br>3</button>' +
+        '<span></span>';
+      grid.style.gridTemplateColumns = "repeat(3, 1fr)";
+      html = "";
+      for (let n = 1; n <= 36; n++) html += numBtn(n);
+      grid.innerHTML = html;
+      const cols = document.createElement("div");
+      cols.className = "out-row";
+      cols.innerHTML =
+        '<button class="zone" data-out="col1" type="button"><span class="lbl">Column 1</span><span class="sub">2:1</span></button>' +
+        '<button class="zone" data-out="col2" type="button"><span class="lbl">Column 2</span><span class="sub">2:1</span></button>' +
+        '<button class="zone" data-out="col3" type="button"><span class="lbl">Column 3</span><span class="sub">2:1</span></button>';
+      grid.after(cols);
+    } else {
+      const ban = root.querySelector(".banner");
+      if (ban) ban.textContent = callout;
+      const hist = root.querySelector(".history");
+      if (hist) hist.innerHTML = history.map((n) => '<span class="hist-pill ' + colorOf(n) + '">' + n + "</span>").join("");
+    }
+
+    canvas = root.querySelector("#roulette-canvas");
+    ctx = canvas ? canvas.getContext("2d") : null;
+    resizeCanvas();
+    bind();
+  }
+
+  function range(a, b) {
+    const out = [];
+    for (let i = a; i <= b; i++) out.push(i);
+    return out;
+  }
+
+  function bind() {
+    root.querySelectorAll("[data-chip]").forEach((btn) => {
+      btn.onclick = () => {
+        chip = Number(btn.getAttribute("data-chip"));
+        render(false);
+      };
+    });
+    root.querySelectorAll("[data-num]").forEach((btn) => {
+      btn.onclick = () => onNumber(Number(btn.getAttribute("data-num")));
+    });
+    root.querySelectorAll("[data-mode]").forEach((btn) => {
+      btn.onclick = () => {
+        mode = btn.getAttribute("data-mode");
+        pending = [];
+        render(false);
+      };
+    });
+    root.querySelectorAll("[data-out]").forEach((btn) => {
+      btn.onclick = () => {
+        const k = btn.getAttribute("data-out");
+        if (k === "red") place("Red", range(1, 36).filter((n) => REDS[n]), 1);
+        else if (k === "black") place("Black", range(1, 36).filter((n) => !REDS[n]), 1);
+        else if (k === "even") place("Even", range(1, 36).filter((n) => n % 2 === 0), 1);
+        else if (k === "odd") place("Odd", range(1, 36).filter((n) => n % 2 === 1), 1);
+        else if (k === "low") place("1-18", range(1, 18), 1);
+        else if (k === "high") place("19-36", range(19, 36), 1);
+        else if (k === "d1") place("Dozen", range(1, 12), 2);
+        else if (k === "d2") place("Dozen", range(13, 24), 2);
+        else if (k === "d3") place("Dozen", range(25, 36), 2);
+        else if (k === "col1") place("Column", range(1, 36).filter((n) => n % 3 === 1), 2);
+        else if (k === "col2") place("Column", range(1, 36).filter((n) => n % 3 === 2), 2);
+        else if (k === "col3") place("Column", range(1, 36).filter((n) => n % 3 === 0), 2);
+      };
+    });
+    const bindBtn = (id, fn) => {
+      const el = root.querySelector(id);
+      if (el) el.onclick = fn;
+    };
+    bindBtn("#rt-undo", undo);
+    bindBtn("#rt-clear", clearBets);
+    bindBtn("#rt-double", doubleBets);
+    bindBtn("#rt-rebet", rebet);
+    bindBtn("#rt-spin", spin);
+  }
+
+  function mount(el) {
+    root = el;
+    render(false);
+  }
+  function unmount() {
+    cancelAnimationFrame(raf);
+    spinning = false;
+    root = null;
+  }
+
+  global.GCRoulette = { mount, unmount, _spin: spin, WHEEL };
+})(window);

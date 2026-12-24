@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b090c">
+  <meta name="description" content="Grand Casino: Texas Hold 'Em, Blackjack, Craps, Roulette, and five slot machines. Shared play-money bankroll.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Grand Casino">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Grand Casino</title>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <button class="brand" id="btn-home" type="button" aria-label="Lobby">
+        <span class="brand-mark" aria-hidden="true">◆</span>
+        <span class="brand-name">Grand Casino</span>
+      </button>
+      <button class="bank-pill" id="btn-bank" type="button" aria-label="Bankroll menu">
+        <span class="bank-label">Bankroll</span>
+        <strong id="bankroll-amt">$2,500</strong>
+      </button>
+      <div class="top-actions">
+        <button class="icon-btn" id="btn-rebuy" type="button" hidden>+$1,000</button>
+        <button class="icon-btn" id="btn-sound" type="button" aria-pressed="true">Sound On</button>
+        <button class="icon-btn" id="btn-stats" type="button">VIP</button>
+      </div>
+    </header>
+    <main id="view" class="view" tabindex="-1"></main>
+    <nav class="bottom-nav" aria-label="Casino games">
+      <button type="button" data-nav="lobby" class="nav-btn active">Lobby</button>
+      <button type="button" data-nav="holdem" class="nav-btn">Hold'em</button>
+      <button type="button" data-nav="blackjack" class="nav-btn">21</button>
+      <button type="button" data-nav="craps" class="nav-btn">Craps</button>
+      <button type="button" data-nav="roulette" class="nav-btn">Wheel</button>
+      <button type="button" data-nav="slots" class="nav-btn">Slots</button>
+    </nav>
+  </div>
+  <div class="modal" id="modal" hidden>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+  <script src="./js/core.js"></script>
+  <script src="./js/holdem.js"></script>
+  <script src="./js/blackjack.js"></script>
+  <script src="./js/craps.js"></script>
+  <script src="./js/roulette.js"></script>
+  <script src="./js/slots.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
