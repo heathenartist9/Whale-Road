@@ -227,6 +227,7 @@ img, canvas, svg { max-width: 100%; }
 .felt.roulette-felt {
   background:
     radial-gradient(ellipse at 50% 20%, #145c3c 0%, #0b3d2a 50%, #3a1016 100%);
+  overflow: visible;
 }
 .rules-print {
   text-align: center;
@@ -288,6 +289,87 @@ img, canvas, svg { max-width: 100%; }
 .chip.c25 { background: #2f9d57; color: white; }
 .chip.c100 { background: #1a1a1a; color: #f0d78c; }
 .chip.c500 { background: #7a2db0; color: white; }
+
+.felt-chip {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  border: 2px dashed rgba(255,255,255,0.55);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.45);
+  pointer-events: none;
+  z-index: 4;
+  line-height: 1;
+}
+.felt-chip.c5 { background: #d5dbe3; color: #1a1a1a; }
+.felt-chip.c10 { background: #3d7ad6; color: #fff; }
+.felt-chip.c25 { background: #2f9d57; color: #fff; }
+.felt-chip.c100 { background: #161616; color: #f0d78c; border-color: rgba(240,215,140,0.7); }
+.felt-chip.c500 { background: #7a2db0; color: #fff; }
+.felt-chip.stacked {
+  box-shadow:
+    0 2px 0 rgba(0,0,0,0.55),
+    0 4px 0 rgba(255,255,255,0.12),
+    0 6px 0 rgba(0,0,0,0.4),
+    0 8px 10px rgba(0,0,0,0.4);
+}
+.felt-chip.win {
+  outline: 2px solid #f0d78c;
+  box-shadow: 0 0 10px rgba(240,215,140,0.9), 0 2px 0 rgba(0,0,0,0.45);
+  animation: chipWin 0.7s ease-in-out 3;
+}
+@keyframes chipWin {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.35); }
+}
+.num, .zone, .rt-zero .num { position: relative; overflow: visible; }
+.num .felt-chip, .rt-zero .felt-chip {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.felt-chip.edge-split { left: 100%; top: 50%; }
+.felt-chip.edge-split-v { left: 50%; top: 100%; }
+.felt-chip.edge-corner { left: 100%; top: 100%; }
+.zone .felt-chip {
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  left: auto;
+}
+.zone.win-flash {
+  animation: zoneFlash 0.55s ease-in-out 3;
+  box-shadow: inset 0 0 0 2px #f0d78c, 0 0 14px rgba(240,215,140,0.55);
+}
+@keyframes zoneFlash {
+  0%, 100% { background: rgba(0,0,0,0.22); }
+  50% { background: rgba(212,175,55,0.38); }
+}
+.craps-grid .zone { min-height: 52px; padding-right: 36px; }
+.place-row .zone, .hard-row .zone { padding-right: 8px; padding-bottom: 30px; }
+.place-row .felt-chip, .hard-row .felt-chip {
+  right: auto;
+  left: 50%;
+  top: auto;
+  bottom: 4px;
+  transform: translateX(-50%);
+}
+.even-row .zone { padding-right: 4px; padding-bottom: 28px; }
+.even-row .felt-chip {
+  right: auto;
+  left: 50%;
+  top: auto;
+  bottom: 3px;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 24px;
+  font-size: 8px;
+}
 
 .card {
   width: 46px;
@@ -543,6 +625,130 @@ img, canvas, svg { max-width: 100%; }
 }
 .sym.win { background: rgba(212,175,55,0.28); box-shadow: inset 0 0 0 2px var(--gold); }
 .payline-note { text-align: center; color: var(--muted); font-size: 12px; margin-top: 6px; }
+
+.top-glass {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  margin-bottom: 8px;
+  min-height: 148px;
+  padding: 10px 10px 8px;
+  border: 2px solid rgba(240,215,140,0.55);
+  box-shadow: inset 0 0 28px rgba(255,220,140,0.18), 0 0 18px rgba(212,175,55,0.18);
+}
+.top-glass .glass-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.95;
+  pointer-events: none;
+}
+.top-glass .glass-copy {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+}
+.top-glass .glass-kicker {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255,244,214,0.8);
+}
+.top-glass .glass-title {
+  margin: 2px 0 4px;
+  font-size: 22px;
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 12px rgba(255,220,120,0.85), 0 2px 0 rgba(0,0,0,0.45);
+}
+.top-glass .jackpot-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  margin: 6px 0;
+}
+.top-glass .jackpot-line strong { color: #fff4c8; }
+.frenzy-meter {
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(0,0,0,0.45);
+  border: 1px solid rgba(255,255,255,0.18);
+  overflow: hidden;
+}
+.frenzy-meter > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #f0d78c, #ff5a3c, #ff1f4b);
+  box-shadow: 0 0 10px rgba(255,60,60,0.7);
+  transition: width 0.35s ease;
+}
+.frenzy-meter-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-top: 4px;
+  color: #ffe7b0;
+}
+.top-glass.classic { background: linear-gradient(180deg, #7a1420, #2a080c 70%, #140406); }
+.top-glass.classic .glass-title { color: #ff4d4d; }
+.top-glass.valhalla { background: linear-gradient(180deg, #1d3a58, #0c1824 70%, #081018); }
+.top-glass.valhalla .glass-title { color: #d7ecff; }
+.top-glass.pharaoh { background: linear-gradient(180deg, #6a4a14, #2a1c08 70%, #140e04); }
+.top-glass.pharaoh .glass-title { color: #ffe08a; }
+.top-glass.neon { background: linear-gradient(180deg, #3a0a58, #14041f 70%, #080210); }
+.top-glass.neon .glass-title { color: #ff7ae8; }
+.top-glass.saloon { background: linear-gradient(180deg, #6a3e18, #2a180c 70%, #140c06); }
+.top-glass.saloon .glass-title { color: #ffd9a0; }
+
+body.frenzy-mode,
+body.frenzy-mode #app {
+  background:
+    radial-gradient(900px 500px at 50% 0%, #8a1020 0%, transparent 55%),
+    #2a060c;
+}
+body.frenzy-mode .topbar,
+body.frenzy-mode .bottom-nav,
+body.frenzy-mode .action-dock {
+  background: rgba(48, 6, 12, 0.96);
+  border-color: rgba(255, 70, 70, 0.55);
+}
+body.frenzy-mode .cabinet {
+  border-color: #ff3b4a !important;
+  box-shadow: 0 0 24px rgba(255, 40, 60, 0.55), inset 0 0 30px rgba(120, 0, 16, 0.45);
+  animation: frenzyPulse 0.9s ease-in-out infinite;
+}
+body.frenzy-mode .top-glass {
+  border-color: #ff5a66;
+  box-shadow: inset 0 0 30px rgba(255, 40, 60, 0.35), 0 0 22px rgba(255, 40, 60, 0.45);
+}
+.frenzy-banner {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  text-align: center;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fff;
+  background: linear-gradient(90deg, #8a1020, #ff2a3c, #8a1020);
+  box-shadow: 0 0 16px rgba(255, 40, 60, 0.65);
+  animation: frenzyPulse 0.8s ease-in-out infinite;
+}
+.frenzy-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #ffd0d4;
+  margin-bottom: 6px;
+}
+@keyframes frenzyPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
 
 .modal {
   position: fixed;

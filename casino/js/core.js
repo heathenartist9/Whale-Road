@@ -429,7 +429,31 @@
     lose() {
       this.tone(196, 0.16, "sine", 0.05);
     },
+    frenzy() {
+      [196, 247, 311, 392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.16, "sawtooth", 0.06, i * 0.08));
+      this.noise(0.25, 0.08);
+    },
   };
+
+  function chipTone(denom) {
+    if (denom >= 500) return "c500";
+    if (denom >= 100) return "c100";
+    if (denom >= 25) return "c25";
+    if (denom >= 10) return "c10";
+    return "c5";
+  }
+
+  function feltChip(amount, denom, opts) {
+    opts = opts || {};
+    if (!amount) return "";
+    const stacked = (opts.count || 1) > 1 || amount > (denom || amount);
+    const cls = ["felt-chip", chipTone(denom || amount)];
+    if (stacked) cls.push("stacked");
+    if (opts.win) cls.push("win");
+    if (opts.pos) cls.push(opts.pos);
+    const label = amount >= 1000 ? "$" + Math.round(amount / 100) / 10 + "k" : "$" + amount;
+    return '<span class="' + cls.join(" ") + '" aria-hidden="true">' + label + "</span>";
+  }
 
   function chipButtons(selected, values) {
     const vals = values || [5, 25, 100, 500];
@@ -474,6 +498,8 @@
     handLabel,
     AudioFX,
     chipButtons,
+    feltChip,
+    chipTone,
     SUITS,
   };
 })(window);

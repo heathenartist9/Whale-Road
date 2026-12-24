@@ -10,6 +10,8 @@
   let history = [];
   let callout = "Come-out roll. Pass Line wins on 7 or 11.";
   let lastLayout = null;
+  let chipMeta = {};
+  let winZones = [];
 
   function emptyBets() {
     return {
@@ -55,6 +57,9 @@
       return;
     }
     obj[key] += amount;
+    if (!chipMeta[path]) chipMeta[path] = { denom: amount, count: 0 };
+    chipMeta[path].denom = amount;
+    chipMeta[path].count += 1;
     GC.AudioFX.chip();
     render();
   }
@@ -93,6 +98,8 @@
     bets.place = { 4: 0, 5: 0, 6: 0, 8: 0, 9: 0, 10: 0 };
     bets.hard = { 4: 0, 6: 0, 8: 0, 10: 0 };
     if (refund) GC.addBankroll(refund);
+    chipMeta = {};
+    winZones = [];
     render();
   }
 
@@ -125,7 +132,11 @@
     const parts = path.split(".");
     let obj = bets;
     for (let i = 0; i < parts.length - 1; i++) obj = obj[parts[i]];
+    const keyPath = path;
     obj[parts[parts.length - 1]] += amount;
+    if (!chipMeta[keyPath]) chipMeta[keyPath] = { denom: amount, count: 0 };
+    chipMeta[keyPath].denom = amount;
+    chipMeta[keyPath].count += 1;
   }
 
   function layoutCost(L) {
@@ -173,10 +184,12 @@
     let wagered = 0;
     const notes = [];
     const comeOut = point === 0;
+    winZones = [];
 
-    function win(amount, note) {
+    function win(amount, note, zone) {
       payout += amount;
       if (note) notes.push(note);
+      if (zone) winZones.push(zone);
     }
     function lose(amount, note) {
       if (note) notes.push(note);
@@ -186,11 +199,11 @@
     if (bets.field) {
       wagered += bets.field;
       if ([3, 4, 9, 10, 11].indexOf(total) !== -1) {
-        win(bets.field * 2, "Field wins " + GC.money(bets.field));
+        win(bets.field * 2, "Field wins " + GC.money(bets.field), "field");
       } else if (total === 2) {
-        win(bets.field * 3, "Field 2 pays 2:1");
+        win(bets.field * 3, "Field 2 pays 2:1", "field");
       } else if (total === 12) {
-        win(bets.field * 4, "Field 12 pays 3:1");
+        win(bets.field * 4, "Field 12 pays 3:1", "field");
       } else lose(bets.field, "Field loses");
       bets.field = 0;
     }
@@ -198,13 +211,13 @@
     // Any 7 / Any Craps
     if (bets.any7) {
       wagered += bets.any7;
-      if (total === 7) win(bets.any7 * 5, "Any 7 pays 4:1");
+      if (total === 7) win(bets.any7 * 5, "Any 7 pays 4:1", "any7");
       else lose(bets.any7);
       bets.any7 = 0;
     }
     if (bets.anyCraps) {
       wagered += bets.anyCraps;
-      if (total === 2 || total === 3 || total === 12) win(bets.anyCraps * 8, "Any Craps pays 7:1");
+      if (total === 2 || total === 3 || total === 12) win(bets.anyCraps * 8, "Any Craps pays 7:1", "anyCraps");
       else lose(bets.anyCraps);
       bets.anyCraps = 0;
     }
@@ -217,7 +230,7 @@
       const easy = total === n && !hard;
       if (hard) {
         const mult = n === 4 || n === 10 ? 8 : 10;
-        win(bets.hard[n] * mult, "Hard " + n + " hits");
+        win(bets.hard[n] * mult, "Hard " + n + " hits", "hard." + n);
         bets.hard[n] = 0;
       } else if (easy || total === 7) {
         lose(bets.hard[n], "Hard " + n + " down");
@@ -231,7 +244,7 @@
         if (!bets.place[n]) return;
         if (total === n) {
           const profit = placePayout(n, bets.place[n]);
-          win(bets.place[n] + profit, "Place " + n + " wins " + GC.money(profit));
+          win(bets.place[n] + profit, "Place " + n + " wins " + GC.money(profit), "place." + n);
         } else if (total === 7) {
           wagered += bets.place[n];
           lose(bets.place[n], "Place " + n + " loses");
@@ -249,7 +262,7 @@
     [4, 5, 6, 8, 9, 10].forEach((n) => {
       if (bets.comePts[n]) {
         if (total === n) {
-          win(bets.comePts[n] * 2, "Come " + n + " wins");
+          win(bets.comePts[n] * 2, "Come " + n + " wins", "place." + n);
           bets.comePts[n] = 0;
         } else if (total === 7) {
           wagered += bets.comePts[n];
@@ -272,7 +285,7 @@
     // Come / Don't Come (after point established)
     if (!comeOut && bets.come) {
       if (total === 7 || total === 11) {
-        win(bets.come * 2, "Come wins");
+        win(bets.come * 2, "Come wins", "come");
         bets.come = 0;
       } else if (total === 2 || total === 3 || total === 12) {
         wagered += bets.come;
@@ -286,7 +299,7 @@
     }
     if (!comeOut && bets.dontCome) {
       if (total === 2 || total === 3) {
-        win(bets.dontCome * 2, "Don't Come wins");
+        win(bets.dontCome * 2, "Don't Come wins", "dontCome");
         bets.dontCome = 0;
       } else if (total === 12) {
         win(bets.dontCome, "Don't Come pushes on 12");
@@ -306,7 +319,7 @@
     if (comeOut) {
       if (bets.pass) {
         if (total === 7 || total === 11) {
-          win(bets.pass * 2, "Pass Line wins");
+          win(bets.pass * 2, "Pass Line wins", "pass");
           bets.pass = 0;
         } else if (total === 2 || total === 3 || total === 12) {
           wagered += bets.pass;
@@ -316,7 +329,7 @@
       }
       if (bets.dont) {
         if (total === 2 || total === 3) {
-          win(bets.dont * 2, "Don't Pass wins");
+          win(bets.dont * 2, "Don't Pass wins", "dont");
           bets.dont = 0;
         } else if (total === 12) {
           win(bets.dont, "Don't Pass bar 12 — push");
@@ -334,12 +347,12 @@
     } else {
       if (total === point) {
         if (bets.pass) {
-          win(bets.pass * 2, "Pass Line wins");
+          win(bets.pass * 2, "Pass Line wins", "pass");
           bets.pass = 0;
         }
         if (bets.passOdds) {
           const profit = oddsPayout(point, bets.passOdds);
-          win(bets.passOdds + profit, "Odds win " + GC.money(profit));
+          win(bets.passOdds + profit, "Odds win " + GC.money(profit), "passOdds");
           bets.passOdds = 0;
         }
         if (bets.dont) {
@@ -361,7 +374,7 @@
           bets.passOdds = 0;
         }
         if (bets.dont) {
-          win(bets.dont * 2, "Don't Pass wins");
+          win(bets.dont * 2, "Don't Pass wins", "dont");
           bets.dont = 0;
         }
         notes.push("Seven out");
@@ -411,18 +424,21 @@
   }
 
   function zone(path, label, sub, amount, extra) {
+    const meta = chipMeta[path] || { denom: 25, count: amount ? 1 : 0 };
+    const flash = winZones.indexOf(path) !== -1 ? " win-flash" : "";
     return (
       '<button class="zone' +
       (extra || "") +
+      flash +
       '" data-bet="' +
       path +
       '" type="button"><span class="lbl">' +
       label +
       '</span><span class="sub">' +
       sub +
-      '</span><span class="stk">' +
-      (amount ? GC.money(amount) : "—") +
-      "</span></button>"
+      "</span>" +
+      (amount ? GC.feltChip(amount, meta.denom, { count: meta.count, win: winZones.indexOf(path) !== -1 }) : "") +
+      "</button>"
     );
   }
 

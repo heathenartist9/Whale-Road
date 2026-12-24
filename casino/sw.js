@@ -1,4 +1,4 @@
-const CACHE = "grand-casino-v1";
+const CACHE = "grand-casino-v2";
 const ASSETS = [
   "./",
   "./index.html",

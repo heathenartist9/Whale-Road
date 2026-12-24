@@ -19,6 +19,8 @@
   let ballR = 0.78;
   let raf = 0;
   let canvas, ctx;
+  let settled = [];
+  let winNumShown = null;
 
   function colorOf(n) {
     if (n === 0) return "green";
@@ -95,13 +97,27 @@
     return bets.reduce((s, b) => s + b.amount, 0);
   }
 
-  function place(kind, numbers, payout) {
+  function spotKey(kind, numbers, spot) {
+    if (spot) return spot;
+    if (kind === "Straight") return "s-" + numbers[0];
+    if (kind === "Split") {
+      const a = Math.min(numbers[0], numbers[1]);
+      const b = Math.max(numbers[0], numbers[1]);
+      return "sp-" + a + "-" + b;
+    }
+    if (kind === "Corner") return "c-" + Math.min.apply(null, numbers);
+    return "out-" + kind;
+  }
+
+  function place(kind, numbers, payout, spot) {
     if (spinning) return;
     if (!GC.takeBet(chip)) {
       GC.toast("Not enough bankroll.");
       return;
     }
-    bets.push({ kind, numbers: numbers.slice(), payout, amount: chip });
+    settled = [];
+    winNumShown = null;
+    bets.push({ kind, numbers: numbers.slice(), payout, amount: chip, denom: chip, spot: spotKey(kind, numbers, spot) });
     GC.AudioFX.chip();
     callout = kind + " " + numbers.join("-") + " · " + GC.money(chip);
     render(true);
@@ -111,6 +127,7 @@
     if (spinning || !bets.length) return;
     const last = bets.pop();
     GC.addBankroll(last.amount);
+    settled = [];
     render(true);
   }
 
@@ -119,6 +136,8 @@
     const t = totalBet();
     bets = [];
     pending = [];
+    settled = [];
+    winNumShown = null;
     if (t) GC.addBankroll(t);
     render(true);
   }
@@ -131,6 +150,7 @@
       return;
     }
     bets = bets.concat(bets.map((b) => Object.assign({}, b, { numbers: b.numbers.slice() })));
+    settled = [];
     render(true);
   }
 
@@ -141,9 +161,11 @@
       GC.toast("Not enough bankroll to rebet.");
       return;
     }
+    settled = [];
+    winNumShown = null;
     lastBets.forEach((b) => {
       GC.takeBet(b.amount);
-      bets.push({ kind: b.kind, numbers: b.numbers.slice(), payout: b.payout, amount: b.amount });
+      bets.push({ kind: b.kind, numbers: b.numbers.slice(), payout: b.payout, amount: b.amount, denom: b.denom, spot: b.spot });
     });
     render(true);
   }
@@ -205,7 +227,17 @@
     if (payout) GC.addBankroll(payout);
     const net = payout - stake;
     GC.recordPlay("roulette", net, Math.max(0, net));
-    lastBets = bets.map((b) => ({ kind: b.kind, numbers: b.numbers.slice(), payout: b.payout, amount: b.amount }));
+    lastBets = bets.map((b) => ({ kind: b.kind, numbers: b.numbers.slice(), payout: b.payout, amount: b.amount, denom: b.denom, spot: b.spot }));
+    settled = bets.map((b) => ({
+      kind: b.kind,
+      numbers: b.numbers.slice(),
+      payout: b.payout,
+      amount: b.amount,
+      denom: b.denom,
+      spot: b.spot,
+      win: b.numbers.indexOf(winNum) !== -1,
+    }));
+    winNumShown = winNum;
     bets = [];
     history.unshift(winNum);
     history = history.slice(0, 12);
@@ -368,7 +400,59 @@
     canvas = root.querySelector("#roulette-canvas");
     ctx = canvas ? canvas.getContext("2d") : null;
     resizeCanvas();
+    paintChips();
     bind();
+  }
+
+  function aggregate(list) {
+    const map = {};
+    list.forEach((b) => {
+      const key = b.spot || spotKey(b.kind, b.numbers);
+      if (!map[key]) map[key] = { amount: 0, denom: b.denom || b.amount, count: 0, win: false, kind: b.kind, numbers: b.numbers };
+      map[key].amount += b.amount;
+      map[key].count += 1;
+      map[key].denom = b.denom || map[key].denom;
+      if (b.win) map[key].win = true;
+    });
+    return map;
+  }
+
+  function paintChips() {
+    if (!root) return;
+    root.querySelectorAll(".felt-chip").forEach((el) => el.remove());
+    root.querySelectorAll(".num.sel, .zone.sel").forEach((el) => el.classList.remove("sel"));
+    const source = bets.length ? bets : settled;
+    const map = aggregate(source);
+    Object.keys(map).forEach((key) => {
+      const info = map[key];
+      let host = null;
+      let pos = "";
+      if (key.indexOf("s-") === 0) {
+        host = root.querySelector('[data-num="' + key.slice(2) + '"]');
+      } else if (key.indexOf("sp-") === 0) {
+        const parts = key.split("-");
+        const a = Number(parts[1]);
+        const b = Number(parts[2]);
+        host = root.querySelector('[data-num="' + a + '"]');
+        if (a === 0) pos = "edge-split-v";
+        else if (Math.ceil(a / 3) === Math.ceil(b / 3)) pos = "edge-split";
+        else pos = "edge-split-v";
+      } else if (key.indexOf("c-") === 0) {
+        host = root.querySelector('[data-num="' + key.slice(2) + '"]');
+        pos = "edge-corner";
+      } else if (key.indexOf("out-") === 0) {
+        host = root.querySelector('[data-out="' + key.slice(4) + '"]');
+      }
+      if (!host) return;
+      host.insertAdjacentHTML("beforeend", GC.feltChip(info.amount, info.denom, { count: info.count, win: info.win, pos: pos }));
+      if (info.win) host.classList.add("sel");
+    });
+    if (winNumShown !== null) {
+      const hit = root.querySelector('[data-num="' + winNumShown + '"]');
+      if (hit) hit.classList.add("sel");
+    }
+    const table = root.querySelector(".small.muted.center");
+    if (table) table.textContent = "On table " + GC.money(totalBet());
   }
 
   function range(a, b) {
@@ -397,18 +481,18 @@
     root.querySelectorAll("[data-out]").forEach((btn) => {
       btn.onclick = () => {
         const k = btn.getAttribute("data-out");
-        if (k === "red") place("Red", range(1, 36).filter((n) => REDS[n]), 1);
-        else if (k === "black") place("Black", range(1, 36).filter((n) => !REDS[n]), 1);
-        else if (k === "even") place("Even", range(1, 36).filter((n) => n % 2 === 0), 1);
-        else if (k === "odd") place("Odd", range(1, 36).filter((n) => n % 2 === 1), 1);
-        else if (k === "low") place("1-18", range(1, 18), 1);
-        else if (k === "high") place("19-36", range(19, 36), 1);
-        else if (k === "d1") place("Dozen", range(1, 12), 2);
-        else if (k === "d2") place("Dozen", range(13, 24), 2);
-        else if (k === "d3") place("Dozen", range(25, 36), 2);
-        else if (k === "col1") place("Column", range(1, 36).filter((n) => n % 3 === 1), 2);
-        else if (k === "col2") place("Column", range(1, 36).filter((n) => n % 3 === 2), 2);
-        else if (k === "col3") place("Column", range(1, 36).filter((n) => n % 3 === 0), 2);
+        if (k === "red") place("Red", range(1, 36).filter((n) => REDS[n]), 1, "out-red");
+        else if (k === "black") place("Black", range(1, 36).filter((n) => !REDS[n]), 1, "out-black");
+        else if (k === "even") place("Even", range(1, 36).filter((n) => n % 2 === 0), 1, "out-even");
+        else if (k === "odd") place("Odd", range(1, 36).filter((n) => n % 2 === 1), 1, "out-odd");
+        else if (k === "low") place("1-18", range(1, 18), 1, "out-low");
+        else if (k === "high") place("19-36", range(19, 36), 1, "out-high");
+        else if (k === "d1") place("Dozen", range(1, 12), 2, "out-d1");
+        else if (k === "d2") place("Dozen", range(13, 24), 2, "out-d2");
+        else if (k === "d3") place("Dozen", range(25, 36), 2, "out-d3");
+        else if (k === "col1") place("Column", range(1, 36).filter((n) => n % 3 === 1), 2, "out-col1");
+        else if (k === "col2") place("Column", range(1, 36).filter((n) => n % 3 === 2), 2, "out-col2");
+        else if (k === "col3") place("Column", range(1, 36).filter((n) => n % 3 === 0), 2, "out-col3");
       };
     });
     const bindBtn = (id, fn) => {

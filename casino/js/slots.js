@@ -223,6 +223,12 @@
   let streak = 0;
   let tombBonus = 0;
   let lastWin = 0;
+  let frenzyMeter = 0;
+  let frenzyActive = false;
+  let frenzyLeft = 0;
+  let frenzyTotal = 0;
+  let frenzyBanner = "";
+  let spinsTowardFrenzy = 0;
 
   function machine() {
     return MACHINES.find((m) => m.id === current);
@@ -302,7 +308,7 @@
     m.lines.forEach((line, li) => {
       const ev = evalLine(m, g, line);
       if (ev.mult > 0) {
-        const amount = ev.mult * bet * (freeSpins > 0 ? freeMult : 1) * (tombBonus > 0 ? 2 : 1);
+        const amount = ev.mult * bet * (freeSpins > 0 ? freeMult : 1) * (tombBonus > 0 ? 2 : 1) * (frenzyActive ? 3 : 1);
         total += amount;
         wins.push({ line: li, amount, target: ev.target, count: ev.count });
         for (let r = 0; r < ev.count; r++) winCells[r + "," + line[r]] = true;
@@ -310,7 +316,7 @@
     });
     const sc = countScatter(m, g);
     if (m.scatter && sc >= 3) {
-      const scatterPay = (m.pay[m.scatter][sc - 1] || 0) * bet;
+      const scatterPay = (m.pay[m.scatter][sc - 1] || 0) * bet * (frenzyActive ? 3 : 1);
       total += scatterPay;
       wins.push({ line: -1, amount: scatterPay, target: m.scatter, count: sc });
     }
@@ -325,23 +331,25 @@
   function spin() {
     const m = machine();
     if (!m || spinning) return;
-    const free = freeSpins > 0 || tombBonus > 0;
+    const free = freeSpins > 0 || tombBonus > 0 || frenzyLeft > 0;
     if (!free) {
       if (!GC.takeBet(bet)) {
         GC.toast("Not enough bankroll.");
         auto = false;
         return;
       }
-    } else if (freeSpins > 0) freeSpins -= 1;
+    } else if (frenzyLeft > 0) frenzyLeft -= 1;
+    else if (freeSpins > 0) freeSpins -= 1;
     else if (tombBonus > 0) tombBonus -= 1;
+    const frenzySpin = frenzyActive && frenzyLeft >= 0;
     spinning = true;
     lastWin = 0;
     winCells = {};
-    message = free ? "Bonus spin…" : "Spinning…";
+    message = frenzySpin ? "Frenzy spin…" : free ? "Bonus spin…" : "Spinning…";
     GC.AudioFX.spin();
     render();
     const stops = m.strips.map(randStop);
-    const finalGrid = applyFeatures(m, viewFromStops(m, stops));
+    const finalGrid = applyFeatures(m, boostFrenzyWilds(m, viewFromStops(m, stops)));
     animateReels(m, finalGrid, () => {
       grid = finalGrid;
       const result = evaluate(m, grid);
@@ -351,6 +359,7 @@
         GC.AudioFX.win();
       }
       handleBonus(m, result);
+      updateFrenzy(m, result);
       const stake = free ? 0 : bet;
       const net = result.total - stake;
       GC.recordPlay("slots", net, result.total);
@@ -358,16 +367,126 @@
       message = result.total
         ? "Win " + GC.money(result.total) + " · " + result.wins.length + " line" + (result.wins.length === 1 ? "" : "s")
         : "No win.";
+      if (frenzySpin) {
+        frenzyTotal += result.total;
+        message = "Frenzy win " + GC.money(result.total) + " · total " + GC.money(frenzyTotal);
+      }
       if (freeSpins) message += " · Free spins left: " + freeSpins + " (" + freeMult + "x)";
       if (tombBonus) message += " · Tomb spins left: " + tombBonus;
+      if (frenzySpin && frenzyLeft <= 0) endFrenzy();
       spinning = false;
       render();
-      if (auto || freeSpins || tombBonus) {
+      if (auto || freeSpins || tombBonus || frenzyLeft > 0) {
         setTimeout(() => {
-          if (auto || freeSpins || tombBonus) spin();
+          if (auto || freeSpins || tombBonus || frenzyLeft > 0) spin();
         }, 700);
       }
     });
+  }
+
+  function boostFrenzyWilds(m, g) {
+    if (!frenzyActive) return g;
+    for (let c = 0; c < m.reels; c++) {
+      for (let row = 0; row < m.rows; row++) {
+        if (g[c][row] === m.scatter) continue;
+        if (Math.random() < 0.22) g[c][row] = m.wild;
+      }
+    }
+    return g;
+  }
+
+  function startFrenzy() {
+    frenzyActive = true;
+    frenzyLeft = 5;
+    frenzyTotal = 0;
+    frenzyMeter = 100;
+    frenzyBanner = "RED SCREEN FRENZY — 3X WINS!";
+    message = "Red Screen Frenzy! 5 free spins at 3x.";
+    GC.AudioFX.frenzy();
+    document.body.classList.add("frenzy-mode");
+  }
+
+  function endFrenzy() {
+    frenzyBanner = "Frenzy Total Win " + GC.money(frenzyTotal);
+    message = frenzyBanner;
+    frenzyActive = false;
+    frenzyLeft = 0;
+    frenzyMeter = 0;
+    spinsTowardFrenzy = 0;
+    document.body.classList.remove("frenzy-mode");
+    GC.AudioFX.jackpot();
+  }
+
+  function updateFrenzy(m, result) {
+    if (frenzyActive) return;
+    spinsTowardFrenzy += 1;
+    frenzyMeter = Math.min(100, frenzyMeter + 14 + (result.total ? 7 : 0));
+    const nearMiss = result.scatter === 2 || (result.wins.length === 0 && Math.random() < 0.18);
+    if (result.total >= bet * 20 && Math.random() < 0.4) frenzyMeter = 100;
+    else if (nearMiss && Math.random() < 0.28) frenzyMeter = Math.min(100, frenzyMeter + 18);
+    if (spinsTowardFrenzy >= 8) frenzyMeter = 100;
+    if (frenzyMeter >= 100) startFrenzy();
+  }
+
+  function jackpotAmount(m) {
+    const top = Math.max.apply(
+      null,
+      Object.keys(m.pay).map((k) => {
+        const p = m.pay[k];
+        return p[p.length - 1] || 0;
+      })
+    );
+    return top * bet * 10;
+  }
+
+  function glassArt(theme) {
+    if (theme === "classic") {
+      return '<svg class="glass-art" viewBox="0 0 360 150" aria-hidden="true"><rect width="360" height="150" fill="none"/><circle cx="48" cy="36" r="16" fill="#ff3b3b" opacity="0.85"/><circle cx="312" cy="36" r="16" fill="#ff3b3b" opacity="0.85"/><text x="48" y="42" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">7</text><text x="312" y="42" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">7</text><rect x="18" y="8" width="324" height="8" rx="4" fill="#d9d9d9" opacity="0.55"/><rect x="18" y="134" width="324" height="8" rx="4" fill="#d9d9d9" opacity="0.45"/></svg>';
+    }
+    if (theme === "valhalla") {
+      return '<svg class="glass-art" viewBox="0 0 360 150" aria-hidden="true"><path d="M180 18 L196 48 L230 48 L204 68 L214 100 L180 80 L146 100 L156 68 L130 48 L164 48 Z" fill="#9ec4e0" opacity="0.35"/><text x="36" y="40" fill="#d7ecff" font-size="22">ᚱ</text><text x="310" y="40" fill="#d7ecff" font-size="22">ᛟ</text><path d="M70 118 Q180 88 290 118" stroke="#9ec4e0" stroke-width="3" fill="none" opacity="0.5"/></svg>';
+    }
+    if (theme === "pharaoh") {
+      return '<svg class="glass-art" viewBox="0 0 360 150" aria-hidden="true"><polygon points="180,16 250,78 110,78" fill="#e0c36a" opacity="0.35"/><ellipse cx="70" cy="40" rx="18" ry="12" fill="#e0c36a" opacity="0.45"/><ellipse cx="290" cy="40" rx="18" ry="12" fill="#e0c36a" opacity="0.45"/><circle cx="180" cy="108" r="16" fill="none" stroke="#ffe08a" stroke-width="3" opacity="0.55"/></svg>';
+    }
+    if (theme === "neon") {
+      return '<svg class="glass-art" viewBox="0 0 360 150" aria-hidden="true"><path d="M40 120 Q70 40 90 120" stroke="#ff4fd8" stroke-width="3" fill="none"/><path d="M270 120 Q300 40 320 120" stroke="#4de1ff" stroke-width="3" fill="none"/><polygon points="180,22 196,50 180,78 164,50" fill="#ff4fd8" opacity="0.7"/><circle cx="180" cy="50" r="28" fill="none" stroke="#4de1ff" stroke-width="2" opacity="0.6"/></svg>';
+    }
+    return '<svg class="glass-art" viewBox="0 0 360 150" aria-hidden="true"><rect x="24" y="18" width="312" height="54" rx="6" fill="#5a3414" opacity="0.55" stroke="#c4a06a"/><polygon points="180,86 188,104 208,104 192,116 198,136 180,124 162,136 168,116 152,104 172,104" fill="#f0d78c" opacity="0.8"/></svg>';
+  }
+
+  function topGlassHTML(m) {
+    const feature = frenzyActive
+      ? "3x wins · boosted wilds"
+      : m.feature === "valhalla"
+        ? "Yggdrasil free spins"
+        : m.feature === "pharaoh"
+          ? "Expanding wilds · Tomb bonus"
+          : m.feature === "neon"
+            ? "Streak re-spins"
+            : m.feature === "saloon"
+              ? "Sticky wanted wilds"
+              : "2x wild · 5 paylines";
+    return (
+      '<div class="top-glass ' +
+      m.theme +
+      '">' +
+      glassArt(m.theme) +
+      '<div class="glass-copy"><div class="glass-kicker">Grand Casino · Top Glass</div>' +
+      '<div class="glass-title">' +
+      m.name +
+      '</div><div class="jackpot-line"><span>Jackpot <strong>' +
+      GC.money(jackpotAmount(m)) +
+      "</strong></span><span>" +
+      feature +
+      "</span></div>" +
+      '<div class="frenzy-meter"><span style="width:' +
+      Math.round(frenzyMeter) +
+      '%"></span></div>' +
+      '<div class="frenzy-meter-label"><span>Frenzy Meter</span><span>' +
+      Math.round(frenzyMeter) +
+      "%</span></div></div></div>"
+    );
   }
 
   function handleBonus(m, result) {
@@ -481,6 +600,13 @@
         tombBonus = 0;
         sticky = {};
         streak = 0;
+        frenzyMeter = 0;
+        frenzyActive = false;
+        frenzyLeft = 0;
+        frenzyTotal = 0;
+        frenzyBanner = "";
+        spinsTowardFrenzy = 0;
+        document.body.classList.remove("frenzy-mode");
         message = m.name + " ready.";
         render();
       });
@@ -499,11 +625,20 @@
       '<div class="row" style="justify-content:space-between;margin-bottom:8px">' +
       '<button class="btn" id="sl-back" type="button">Hall</button>' +
       '<button class="btn" id="sl-pay" type="button">Paytable</button></div>' +
+      (frenzyActive || frenzyBanner.indexOf("Frenzy Total") === 0
+        ? '<div class="frenzy-banner">' + (frenzyActive ? "RED SCREEN FRENZY — 3X WINS!" : frenzyBanner) + "</div>"
+        : "") +
+      (frenzyActive
+        ? '<div class="frenzy-stats"><span>Frenzy spins left: ' +
+          frenzyLeft +
+          "</span><span>Running total " +
+          GC.money(frenzyTotal) +
+          "</span></div>"
+        : "") +
       '<div class="cabinet ' +
       m.theme +
-      '"><div class="center" style="color:var(--gold-2);margin-bottom:6px"><strong>' +
-      m.name +
-      "</strong></div>" +
+      '">' +
+      topGlassHTML(m) +
       '<div class="reels ' +
       (m.reels === 3 ? "r3" : "r5") +
       '">' +
@@ -521,6 +656,7 @@
       GC.money(bet) +
       (freeSpins ? " · FREE " + freeSpins : "") +
       (tombBonus ? " · TOMB " + tombBonus : "") +
+      (frenzyActive ? " · FRENZY " + frenzyLeft : "") +
       "</div></div>" +
       '<div class="banner">' +
       message +
@@ -539,6 +675,9 @@
     root.querySelector("#sl-back").onclick = () => {
       auto = false;
       current = null;
+      frenzyActive = false;
+      frenzyLeft = 0;
+      document.body.classList.remove("frenzy-mode");
       render();
     };
     root.querySelector("#sl-pay").onclick = () => {
@@ -548,7 +687,7 @@
     };
     root.querySelectorAll("[data-bet]").forEach((btn) => {
       btn.onclick = () => {
-        if (spinning || freeSpins || tombBonus) return;
+        if (spinning || freeSpins || tombBonus || frenzyLeft > 0) return;
         bet = Number(btn.getAttribute("data-bet"));
         render();
       };
@@ -567,8 +706,25 @@
   }
   function unmount() {
     auto = false;
+    frenzyActive = false;
+    frenzyLeft = 0;
+    document.body.classList.remove("frenzy-mode");
     root = null;
   }
 
-  global.GCSlots = { mount, unmount, MACHINES, _spin: spin, _pick: (id) => { current = id; render(); } };
+  global.GCSlots = {
+    mount,
+    unmount,
+    MACHINES,
+    _spin: spin,
+    _pick: (id) => {
+      current = id;
+      render();
+    },
+    _state: () => ({ frenzyActive, frenzyMeter, frenzyLeft, frenzyTotal, spinning }),
+    _forceFrenzy: () => {
+      startFrenzy();
+      render();
+    },
+  };
 })(window);
