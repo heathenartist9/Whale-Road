@@ -25,6 +25,57 @@
     return pace === "fast" ? 420 : 1200 + Math.floor(Math.random() * 300);
   }
 
+  const QUIPS = {
+    "Mara Chen": { raise: "Let's see what you've got.", allin: "All in.", fold: "Not this time.", win: "Read 'em and weep.", lose: "Brutal river..." },
+    "Rico Valdez": { raise: "Raising the stakes.", allin: "All in!", fold: "I'm out.", win: "I'll take those chips.", lose: "You've gotta be kidding me." },
+    "Lucky Lou": { raise: "Feeling lucky.", allin: "All in, partner.", fold: "Not this time.", win: "Never doubted it.", lose: "Nice catch." },
+    "Vera Knox": { raise: "Let's see what you've got.", allin: "All in.", fold: "I'm out.", win: "Read 'em and weep.", lose: "Walked right into that one." },
+    "Viktor Lind": { raise: "Raising the stakes.", allin: "All in.", fold: "I'm out.", win: "I'll take those chips.", lose: "Brutal river..." },
+    "Jolene Brooks": { raise: "Let's see what you've got.", allin: "All in, sugar.", fold: "Not this time.", win: "Never doubted it.", lose: "Nice catch." },
+    "Danny Cruz": { raise: "Raising the stakes.", allin: "All in!", fold: "I'm out.", win: "Read 'em and weep.", lose: "You've gotta be kidding me." },
+    "Evelyn Vance": { raise: "Let's see what you've got.", allin: "All in.", fold: "Not this time.", win: "I'll take those chips.", lose: "Walked right into that one." },
+  };
+  let quipTimer = null;
+
+  function quipFor(p, kind) {
+    const pack = QUIPS[p.name] || {};
+    return pack[kind] || (kind === "fold" ? "I'm out." : kind === "win" ? "I'll take those chips." : kind === "lose" ? "Nice catch." : "Raising the stakes.");
+  }
+
+  function setReact(p, react, quip, sticky) {
+    if (!p || p.id === 0) return;
+    p.react = react;
+    p.quip = quip || "";
+    if (!sticky && quip) {
+      clearTimeout(quipTimer);
+      quipTimer = setTimeout(() => {
+        if (!game) return;
+        game.players.forEach((o) => {
+          if (o.react !== "fold" && o.react !== "win" && o.react !== "lose") o.quip = "";
+        });
+        render();
+      }, 2200);
+    }
+  }
+
+  function applyShowdownReacts(g, awards) {
+    g.players.forEach((p) => {
+      if (p.id === 0) return;
+      if (p.folded) {
+        p.react = "fold";
+        if (!p.quip) p.quip = quipFor(p, "fold");
+        return;
+      }
+      if ((awards[p.id] || 0) > 0) {
+        p.react = "win";
+        p.quip = quipFor(p, "win");
+      } else if (p.sitting && !p.folded) {
+        p.react = "lose";
+        p.quip = quipFor(p, "lose");
+      }
+    });
+  }
+
   function streetDelay() {
     return pace === "fast" ? 450 : 1400;
   }
@@ -169,6 +220,8 @@
       p.totalBet = 0;
       p.acted = false;
       p.lastAction = "";
+      p.react = "";
+      p.quip = "";
     });
     g.deck = GC.shuffle(GC.makeDeck(1));
     g.board = [];
@@ -237,6 +290,7 @@
       p.folded = true;
       p.acted = true;
       p.lastAction = "Folds";
+      setReact(p, "fold", quipFor(p, "fold"), true);
       g.message = p.name + " folds.";
     } else if (action === "check") {
       if (p.bet !== g.currentBet) return;
@@ -267,6 +321,7 @@
       }
       p.acted = true;
       p.lastAction = p.allIn ? "All-In" : "Raises to " + GC.money(p.bet);
+      setReact(p, "raise", quipFor(p, p.allIn ? "allin" : "raise"));
       g.message = p.name + (p.allIn ? " is all-in for " : " raises to ") + GC.money(p.bet) + ".";
       GC.AudioFX.chip();
     }
@@ -347,6 +402,9 @@
     g.winners = [winner.id];
     g.message = winner.name + (winner.id === 0 ? " win " : " wins ") + GC.money(won) + " uncontested.";
     g.showdown = { uncontested: true, winner: winner.name, pot: won };
+    const awards = {};
+    g.players.forEach((p) => (awards[p.id] = p.id === winner.id ? won : 0));
+    applyShowdownReacts(g, awards);
     payoutHero(heroNet, winner.id === 0 ? won : 0);
     render();
   }
@@ -407,6 +465,7 @@
     g.message = top
       ? top.winners.join(" & ") + (top.winners.length > 1 ? " win " : " wins ") + GC.money(top.amount) + " with " + top.hand + "."
       : "Showdown.";
+    applyShowdownReacts(g, awards);
     payoutHero(heroNet, heroWin);
     render();
   }
@@ -549,6 +608,7 @@
 
   function seatHTML(p, g) {
     const isTurn = g.phase === "betting" && g.toAct === p.id;
+    const react = isTurn ? "react-think" : p.react ? "react-" + p.react : "";
     const d = g.dealer === p.id ? '<span class="dealer-btn">D</span>' : "";
     const hole =
       p.id === 0 || g.phase === "hand-over"
@@ -560,7 +620,9 @@
       '<div class="seat' +
       (isTurn ? " active" : "") +
       (p.folded ? " folded" : "") +
+      (react ? " " + react : "") +
       '"><div class="seat-face">' +
+      (p.quip ? '<div class="quip-pill">' + p.quip + "</div>" : "") +
       (p.face ? '<img src="./art/portraits/' + p.face + '" alt="' + p.name + '">' : "") +
       '<span class="name">' +
       p.name +

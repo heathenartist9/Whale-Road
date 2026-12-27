@@ -25,6 +25,29 @@
     { name: "Arthur Sterling", file: "dealer_6.webp" },
   ];
   let dealerIdx = Math.floor(Math.random() * DEALERS.length);
+  let dealerMotion = "";
+  let dealerQuip = "";
+  let dealTimer = null;
+
+  function markDeal() {
+    dealerMotion = "dealer-deal";
+    clearTimeout(dealTimer);
+    dealTimer = setTimeout(() => {
+      if (dealerMotion === "dealer-deal") {
+        dealerMotion = "";
+        if (root) render();
+      }
+    }, 420);
+  }
+
+  function setDealerReact(kind, quip) {
+    dealerMotion = kind;
+    dealerQuip = quip;
+  }
+
+  function pickQuip(list) {
+    return list[Math.floor(Math.random() * list.length)];
+  }
 
   function pickDealer(forceNew) {
     if (!forceNew) return;
@@ -44,6 +67,7 @@
   function draw() {
     ensureShoe();
     GC.AudioFX.deal();
+    markDeal();
     return shoe.pop();
   }
 
@@ -126,6 +150,7 @@
     insuranceBet = 0;
     banner = "";
     bannerCls = "";
+    dealerQuip = "";
     if (dealer[0].r === 1) {
       phase = "insurance";
       message = "Dealer shows an Ace. Insurance?";
@@ -179,11 +204,14 @@
       net += Math.floor(hands[0].bet * 1.5);
       banner = "Blackjack! Pays 3:2  +" + GC.money(Math.floor(hands[0].bet * 1.5));
       bannerCls = "win";
+      setDealerReact("react-win", "Blackjack pays 3:2.");
     } else {
       net -= hands[0].bet;
       banner = "Dealer Blackjack.";
       bannerCls = "lose";
+      setDealerReact("react-lose", "Twenty-one.");
     }
+    if (playerBJ && dealerBJ) setDealerReact("react-lose", "Push. Both blackjack.");
     if (payout) GC.addBankroll(payout);
     GC.recordPlay("blackjack", net, Math.max(0, net));
     if (net > 0) GC.AudioFX.win();
@@ -310,6 +338,10 @@
     if (payout) GC.addBankroll(payout);
     const winAmt = Math.max(0, net);
     GC.recordPlay("blackjack", net, winAmt);
+    if (d.bust) setDealerReact("react-bust", pickQuip(["Too many — you got me.", "Dealer busts!"]));
+    else if (net > 0) setDealerReact("react-win", pickQuip(["Nice hand!", "Well played."]));
+    else if (net < 0) setDealerReact("react-lose", pickQuip(["House takes it.", "Tough break."]));
+    else setDealerReact("react-lose", "Push.");
     if (net > 0) {
       bannerCls = "win";
       GC.AudioFX.win();
@@ -331,6 +363,8 @@
     hideHole = true;
     insuranceBet = 0;
     banner = "";
+    dealerMotion = "";
+    dealerQuip = "";
     message = "Place your bet.";
     render();
   }
@@ -348,11 +382,15 @@
       '<div class="felt">' +
       '<div class="bj-head"><div class="rules-print" style="margin:0">Blackjack pays 3:2 · Dealer stands on all 17s · 6-deck shoe</div>' +
       '<button class="btn" id="bj-new-dealer" type="button">New Dealer</button></div>' +
-      '<div class="bj-dealer"><img src="./art/portraits/' +
+      '<div class="bj-dealer' +
+      (dealerMotion ? " " + dealerMotion : "") +
+      '"><img src="./art/portraits/' +
       pit.file +
       '" alt="' +
       pit.name +
-      '"><div class="nameplate">' +
+      '">' +
+      (dealerQuip ? '<div class="quip-pill">' + dealerQuip + "</div>" : "") +
+      '<div class="nameplate">' +
       pit.name +
       " · Dealer</div></div>" +
       '<div class="cards">' +
@@ -446,5 +484,5 @@
     root = null;
   }
 
-  global.GCBlackjack = { mount, unmount, _deal: deal, _hit: hit, _stand: stand, _state: () => ({ phase, bet, chip, dealer: DEALERS[dealerIdx].name }) };
+  global.GCBlackjack = { mount, unmount, _deal: deal, _hit: hit, _stand: stand, _state: () => ({ phase, bet, chip, dealer: DEALERS[dealerIdx].name, motion: dealerMotion, quip: dealerQuip }) };
 })(window);
