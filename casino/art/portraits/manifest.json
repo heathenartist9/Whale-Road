@@ -1,0 +1,90 @@
+{
+  "dealers": [
+    {
+      "id": "dealer_1",
+      "name": "Elena Vance",
+      "title": "Blackjack Dealer",
+      "file": "dealer_1.webp"
+    },
+    {
+      "id": "dealer_2",
+      "name": "Marcus Cole",
+      "title": "Blackjack Dealer",
+      "file": "dealer_2.webp"
+    },
+    {
+      "id": "dealer_3",
+      "name": "Sora Takahashi",
+      "title": "Blackjack Dealer",
+      "file": "dealer_3.webp"
+    },
+    {
+      "id": "dealer_4",
+      "name": "Victor Alvarez",
+      "title": "Blackjack Dealer",
+      "file": "dealer_4.webp"
+    },
+    {
+      "id": "dealer_5",
+      "name": "Claire Beaumont",
+      "title": "Blackjack Dealer",
+      "file": "dealer_5.webp"
+    },
+    {
+      "id": "dealer_6",
+      "name": "Arthur Sterling",
+      "title": "Veteran High-Roller Pit Dealer",
+      "file": "dealer_6.webp"
+    }
+  ],
+  "players": [
+    {
+      "id": "player_1",
+      "name": "Mara Chen",
+      "style": "Cool poker face, sharp-eyed",
+      "file": "player_1.webp"
+    },
+    {
+      "id": "player_2",
+      "name": "Rico Valdez",
+      "style": "Flashy, cocky smirk, tinted aviators",
+      "file": "player_2.webp"
+    },
+    {
+      "id": "player_3",
+      "name": "Lucky Lou",
+      "style": "Good-natured veteran, tweed flat cap",
+      "file": "player_3.webp"
+    },
+    {
+      "id": "player_4",
+      "name": "Vera Knox",
+      "style": "Calculating, fiery red hair",
+      "file": "player_4.webp"
+    },
+    {
+      "id": "player_5",
+      "name": "Viktor Lind",
+      "style": "Stoic, icy calm",
+      "file": "player_5.webp"
+    },
+    {
+      "id": "player_6",
+      "name": "Jolene Brooks",
+      "style": "Southern charm, warm confidence",
+      "file": "player_6.webp"
+    },
+    {
+      "id": "player_7",
+      "name": "Danny Cruz",
+      "style": "Young sharp-dressed shark, intense",
+      "file": "player_7.webp"
+    },
+    {
+      "id": "player_8",
+      "name": "Evelyn Vance",
+      "style": "Glamorous high-roller, amused half-smile",
+      "file": "player_8.webp"
+    }
+  ]
+}

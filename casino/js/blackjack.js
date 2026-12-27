@@ -16,6 +16,24 @@
   let bannerCls = "";
   let hideHole = true;
   let insuranceBet = 0;
+  const DEALERS = [
+    { name: "Elena Vance", file: "dealer_1.webp" },
+    { name: "Marcus Cole", file: "dealer_2.webp" },
+    { name: "Sora Takahashi", file: "dealer_3.webp" },
+    { name: "Victor Alvarez", file: "dealer_4.webp" },
+    { name: "Claire Beaumont", file: "dealer_5.webp" },
+    { name: "Arthur Sterling", file: "dealer_6.webp" },
+  ];
+  let dealerIdx = Math.floor(Math.random() * DEALERS.length);
+
+  function pickDealer(forceNew) {
+    if (!forceNew) return;
+    let next = Math.floor(Math.random() * DEALERS.length);
+    if (DEALERS.length > 1) {
+      while (next === dealerIdx) next = Math.floor(Math.random() * DEALERS.length);
+    }
+    dealerIdx = next;
+  }
 
   function ensureShoe() {
     if (shoe.length < 75) {
@@ -325,10 +343,18 @@
         : GC.cardsHTML(dealer, { lg: true })
       : "";
     const dTotal = dealer.length ? (hideHole ? totalText([dealer[0]]) : totalText(dealer)) : "";
+    const pit = DEALERS[dealerIdx];
     root.innerHTML =
       '<div class="felt">' +
-      '<div class="rules-print">Blackjack pays 3:2 · Dealer stands on all 17s · 6-deck shoe</div>' +
-      '<div class="center muted small">Dealer</div>' +
+      '<div class="bj-head"><div class="rules-print" style="margin:0">Blackjack pays 3:2 · Dealer stands on all 17s · 6-deck shoe</div>' +
+      '<button class="btn" id="bj-new-dealer" type="button">New Dealer</button></div>' +
+      '<div class="bj-dealer"><img src="./art/portraits/' +
+      pit.file +
+      '" alt="' +
+      pit.name +
+      '"><div class="nameplate">' +
+      pit.name +
+      " · Dealer</div></div>" +
       '<div class="cards">' +
       dShow +
       "</div>" +
@@ -367,12 +393,12 @@
           '<button class="btn gold" id="bj-deal" type="button">Deal</button></div></div>'
         : "") +
       (phase === "insurance"
-        ? '<div class="ctrl-3" style="margin-top:8px"><button class="btn" id="bj-ins-no" type="button">No Insurance</button><button class="btn gold" id="bj-ins-yes" type="button">Insurance ' +
+        ? '<div class="action-dock"><div class="ctrl-3"><button class="btn" id="bj-ins-no" type="button">No Insurance</button><button class="btn gold" id="bj-ins-yes" type="button">Insurance ' +
           GC.money(Math.floor(hands[0].bet / 2)) +
-          "</button></div>"
+          "</button></div></div>"
         : "") +
       (phase === "play"
-        ? '<div class="ctrl-3" style="margin-top:8px">' +
+        ? '<div class="action-dock"><div class="ctrl-3">' +
           '<button class="btn good" id="bj-hit" type="button">Hit</button>' +
           '<button class="btn" id="bj-stand" type="button">Stand</button>' +
           '<button class="btn gold" id="bj-double" type="button"' +
@@ -380,9 +406,9 @@
           ">Double</button></div>" +
           '<button class="btn block" id="bj-split" type="button" style="margin-top:6px"' +
           (canSplit() ? "" : " disabled") +
-          ">Split</button>"
+          ">Split</button></div>"
         : "") +
-      (phase === "done" ? '<button class="btn gold block" id="bj-next" type="button" style="margin-top:8px">Next Hand</button>' : "");
+      (phase === "done" ? '<div class="action-dock"><button class="btn gold block" id="bj-next" type="button">Next Hand</button></div>' : "");
 
     root.querySelectorAll("[data-chip]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -404,10 +430,15 @@
     bind("#bj-double", doubleDown);
     bind("#bj-split", split);
     bind("#bj-next", newRound);
+    bind("#bj-new-dealer", () => {
+      pickDealer(true);
+      render();
+    });
   }
 
   function mount(el) {
     root = el;
+    dealerIdx = Math.floor(Math.random() * DEALERS.length);
     ensureShoe();
     render();
   }
@@ -415,5 +446,5 @@
     root = null;
   }
 
-  global.GCBlackjack = { mount, unmount, _deal: deal, _hit: hit, _stand: stand, _state: () => ({ phase, bet, chip }) };
+  global.GCBlackjack = { mount, unmount, _deal: deal, _hit: hit, _stand: stand, _state: () => ({ phase, bet, chip, dealer: DEALERS[dealerIdx].name }) };
 })(window);

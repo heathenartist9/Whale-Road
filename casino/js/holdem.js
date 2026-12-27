@@ -3,11 +3,31 @@
   const GC = global.GC;
 
   const AI_DEFS = [
-    { name: "Mara Chen", avatar: "🎩", style: "tight", stack: 1800 },
-    { name: "Rico Valdez", avatar: "😎", style: "aggressive", stack: 2200 },
-    { name: "Lucky Lou", avatar: "🍀", style: "loose", stack: 1600 },
-    { name: "Vera Knox", avatar: "🦊", style: "tricky", stack: 2000 },
+    { name: "Mara Chen", face: "player_1.webp", style: "tight", stack: 1800 },
+    { name: "Rico Valdez", face: "player_2.webp", style: "aggressive", stack: 2200 },
+    { name: "Lucky Lou", face: "player_3.webp", style: "loose", stack: 1600 },
+    { name: "Vera Knox", face: "player_4.webp", style: "tricky", stack: 2000 },
+    { name: "Viktor Lind", face: "player_5.webp", style: "tight", stack: 2100 },
+    { name: "Jolene Brooks", face: "player_6.webp", style: "loose", stack: 1700 },
+    { name: "Danny Cruz", face: "player_7.webp", style: "aggressive", stack: 1900 },
+    { name: "Evelyn Vance", face: "player_8.webp", style: "tricky", stack: 2400 },
   ];
+  let pace = "relaxed";
+  let lastStake = 0;
+
+  function pickTable() {
+    const pool = AI_DEFS.slice();
+    GC.shuffle(pool);
+    return pool.slice(0, 4);
+  }
+
+  function aiDelay() {
+    return pace === "fast" ? 420 : 1200 + Math.floor(Math.random() * 300);
+  }
+
+  function streetDelay() {
+    return pace === "fast" ? 450 : 1400;
+  }
 
   const STAKES = [
     { sb: 10, bb: 20, buyin: 1000 },
@@ -45,13 +65,13 @@
     return { fold: 5.8, raise: 9.0, bluff: 0.22, call: 7.2 };
   }
 
-  function freshPlayers(buyin) {
+  function freshPlayers(buyin, table) {
     const heroStack = Math.min(GC.state.bankroll, buyin);
     const players = [
       {
         id: 0,
         name: "You",
-        avatar: "🂡",
+        face: "",
         style: "hero",
         stack: heroStack,
         hole: [],
@@ -61,13 +81,14 @@
         totalBet: 0,
         acted: false,
         sitting: heroStack > 0,
+        lastAction: "",
       },
     ];
-    AI_DEFS.forEach((ai, i) => {
+    (table || pickTable()).forEach((ai, i) => {
       players.push({
         id: i + 1,
         name: ai.name,
-        avatar: ai.avatar,
+        face: ai.face,
         style: ai.style,
         stack: ai.stack,
         hole: [],
@@ -77,6 +98,8 @@
         totalBet: 0,
         acted: false,
         sitting: true,
+        lastAction: "",
+        baseStack: ai.stack,
       });
     });
     return players;
@@ -138,13 +161,14 @@
       return;
     }
     g.players.forEach((p) => {
-      if (p.id !== 0 && p.stack <= 0) p.stack = AI_DEFS[p.id - 1].stack;
+      if (p.id !== 0 && p.stack <= 0) p.stack = p.baseStack || 1800;
       p.hole = [];
       p.folded = !p.sitting || (p.id === 0 && p.stack <= 0);
       p.allIn = false;
       p.bet = 0;
       p.totalBet = 0;
       p.acted = false;
+      p.lastAction = "";
     });
     g.deck = GC.shuffle(GC.makeDeck(1));
     g.board = [];
@@ -212,15 +236,18 @@
     if (action === "fold") {
       p.folded = true;
       p.acted = true;
+      p.lastAction = "Folds";
       g.message = p.name + " folds.";
     } else if (action === "check") {
       if (p.bet !== g.currentBet) return;
       p.acted = true;
+      p.lastAction = "Checks";
       g.message = p.name + " checks.";
     } else if (action === "call") {
       const need = g.currentBet - p.bet;
       post(g, idx, need);
       p.acted = true;
+      p.lastAction = need ? (p.allIn ? "All-In" : "Calls " + GC.money(need)) : "Checks";
       g.message = p.name + (need ? " calls " + GC.money(need) + "." : " checks.");
       GC.AudioFX.chip();
     } else if (action === "raise") {
@@ -239,6 +266,7 @@
         });
       }
       p.acted = true;
+      p.lastAction = p.allIn ? "All-In" : "Raises to " + GC.money(p.bet);
       g.message = p.name + (p.allIn ? " is all-in for " : " raises to ") + GC.money(p.bet) + ".";
       GC.AudioFX.chip();
     }
@@ -268,23 +296,38 @@
     resetStreet(g);
     const still = inHand(g);
     const actors = still.filter(canAct);
-    if (g.street === "preflop") {
-      g.street = "flop";
-      dealBoard(3);
-    } else if (g.street === "flop") {
-      g.street = "turn";
-      dealBoard(1);
-    } else if (g.street === "turn") {
-      g.street = "river";
-      dealBoard(1);
-    } else {
+    const upcoming = g.street === "preflop" ? "flop" : g.street === "flop" ? "turn" : g.street === "turn" ? "river" : "showdown";
+    if (upcoming === "showdown") {
       showdown();
       return;
     }
+    g.phase = "dealing";
+    g.message = "Dealing the " + upcoming + "…";
+    render();
+    timer = setTimeout(() => {
+      if (!game) return;
+      if (upcoming === "flop") {
+        g.street = "flop";
+        dealBoard(3);
+      } else if (upcoming === "turn") {
+        g.street = "turn";
+        dealBoard(1);
+      } else {
+        g.street = "river";
+        dealBoard(1);
+      }
+      finishStreetDeal();
+    }, streetDelay());
+  }
+
+  function finishStreetDeal() {
+    const g = game;
+    const still = inHand(g);
+    const actors = still.filter(canAct);
     if (actors.length <= 1) {
       g.message = g.street.toUpperCase() + " — running it out.";
       render();
-      timer = setTimeout(nextStreet, 550);
+      timer = setTimeout(nextStreet, streetDelay());
       return;
     }
     g.toAct = nextIndex(g, g.dealer, canAct);
@@ -420,7 +463,7 @@
       if (!game || game.phase !== "betting") return;
       const decision = aiDecide(p);
       applyAction(p.id, decision.action, decision.raiseTo);
-    }, 620);
+    }, aiDelay());
   }
 
   function heroAct(action, raiseTo) {
@@ -448,7 +491,8 @@
       GC.toast("Need at least " + GC.money(stake.bb) + " to sit.");
       return;
     }
-    const players = freshPlayers(stake.buyin);
+    lastStake = stakeIdx;
+    const players = freshPlayers(stake.buyin, pickTable());
     const hero = players[0];
     GC.setBankroll(GC.state.bankroll - hero.stack);
     game = {
@@ -516,9 +560,9 @@
       '<div class="seat' +
       (isTurn ? " active" : "") +
       (p.folded ? " folded" : "") +
-      '"><div class="who"><span class="name"><span class="avatar">' +
-      p.avatar +
-      "</span> " +
+      '"><div class="seat-face">' +
+      (p.face ? '<img src="./art/portraits/' + p.face + '" alt="' + p.name + '">' : "") +
+      '<span class="name">' +
       p.name +
       " " +
       d +
@@ -527,7 +571,7 @@
       "</span></div><div class=\"cards\">" +
       hole +
       '</div><div class="bet-tag">' +
-      (p.folded ? "Folded" : p.bet ? "Bet " + GC.money(p.bet) : p.allIn ? "All-in" : "&nbsp;") +
+      (p.lastAction ? '<span class="action-badge">' + p.lastAction + "</span>" : p.bet ? "Bet " + GC.money(p.bet) : "&nbsp;") +
       "</div></div>"
     );
   }
@@ -630,12 +674,15 @@
     const hero = g.players[0];
     root.innerHTML =
       '<div class="felt holdem-table">' +
-      '<div class="row" style="justify-content:space-between;align-items:center">' +
+      '<div class="pace-row">' +
       '<span class="small">' +
       GC.money(g.sb) +
       "/" +
       GC.money(g.bb) +
-      '</span><button class="btn" id="he-leave" type="button">Leave</button></div>' +
+      '</span><button class="btn" id="he-pace" type="button">Pace: ' +
+      (pace === "fast" ? "Fast" : "Relaxed") +
+      '</button><button class="btn" id="he-new" type="button">New Table</button>' +
+      '<button class="btn" id="he-leave" type="button">Leave</button></div>' +
       '<div class="opp-row">' +
       seatHTML(g.players[1], g) +
       seatHTML(g.players[2], g) +
@@ -674,6 +721,19 @@
       leave.addEventListener("click", () => {
         leaveTable();
         render();
+      });
+    const paceBtn = root.querySelector("#he-pace");
+    if (paceBtn)
+      paceBtn.addEventListener("click", () => {
+        pace = pace === "fast" ? "relaxed" : "fast";
+        render();
+      });
+    const neu = root.querySelector("#he-new");
+    if (neu)
+      neu.addEventListener("click", () => {
+        const stakeIdx = game ? game.stakeIdx : lastStake;
+        leaveTable();
+        sit(stakeIdx);
       });
     const next = root.querySelector("#he-next");
     if (next) next.addEventListener("click", startHand);
@@ -729,5 +789,6 @@
     _game: () => game,
     _act: heroAct,
     _start: startHand,
+    _pace: () => pace,
   };
 })(window);

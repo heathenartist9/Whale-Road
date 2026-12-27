@@ -1,4 +1,4 @@
-const CACHE = "grand-casino-v2";
+const CACHE = "grand-casino-v3";
 const ASSETS = [
   "./",
   "./index.html",
@@ -14,6 +14,21 @@ const ASSETS = [
   "./js/roulette.js",
   "./js/slots.js",
   "./js/app.js",
+  "./art/portraits/manifest.json",
+  "./art/portraits/dealer_1.webp",
+  "./art/portraits/dealer_2.webp",
+  "./art/portraits/dealer_3.webp",
+  "./art/portraits/dealer_4.webp",
+  "./art/portraits/dealer_5.webp",
+  "./art/portraits/dealer_6.webp",
+  "./art/portraits/player_1.webp",
+  "./art/portraits/player_2.webp",
+  "./art/portraits/player_3.webp",
+  "./art/portraits/player_4.webp",
+  "./art/portraits/player_5.webp",
+  "./art/portraits/player_6.webp",
+  "./art/portraits/player_7.webp",
+  "./art/portraits/player_8.webp",
 ];
 
 function inCasinoScope(url) {

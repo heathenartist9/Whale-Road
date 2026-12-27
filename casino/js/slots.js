@@ -42,6 +42,8 @@
         wild: [0, 0, 80],
       },
       wild: "wild",
+      signature: "seven",
+      frenzyCombo: "3+ Wilds or 3 Red 7s",
       feature: "classic",
     },
     {
@@ -74,6 +76,8 @@
       },
       wild: "odin",
       scatter: "tree",
+      signature: "ship",
+      frenzyCombo: "3+ Odin Wilds, 3+ Yggdrasil, or 3+ Longships",
       feature: "valhalla",
     },
     {
@@ -106,6 +110,8 @@
       },
       wild: "pyramid",
       scatter: "tomb",
+      signature: "cleo",
+      frenzyCombo: "3+ Pyramid Wilds, 3+ Gold Tombs, or 3+ Cleopatras",
       feature: "pharaoh",
     },
     {
@@ -135,6 +141,8 @@
         diamond: [0, 0, 20, 60, 200],
       },
       wild: "diamond",
+      signature: "seven",
+      frenzyCombo: "3+ Diamond Wilds or 3+ Neon 7s",
       feature: "neon",
     },
     {
@@ -167,6 +175,8 @@
       },
       wild: "poster",
       scatter: "gun",
+      signature: "badge",
+      frenzyCombo: "3+ Wanted Wilds, 3+ Scatters, or 3+ Sheriff Badges",
       feature: "saloon",
     },
   ];
@@ -223,12 +233,11 @@
   let streak = 0;
   let tombBonus = 0;
   let lastWin = 0;
-  let frenzyMeter = 0;
   let frenzyActive = false;
   let frenzyLeft = 0;
   let frenzyTotal = 0;
   let frenzyBanner = "";
-  let spinsTowardFrenzy = 0;
+  let lastFrenzyReason = "";
 
   function machine() {
     return MACHINES.find((m) => m.id === current);
@@ -399,7 +408,6 @@
     frenzyActive = true;
     frenzyLeft = 5;
     frenzyTotal = 0;
-    frenzyMeter = 100;
     frenzyBanner = "RED SCREEN FRENZY — 3X WINS!";
     message = "Red Screen Frenzy! 5 free spins at 3x.";
     GC.AudioFX.frenzy();
@@ -411,21 +419,39 @@
     message = frenzyBanner;
     frenzyActive = false;
     frenzyLeft = 0;
-    frenzyMeter = 0;
-    spinsTowardFrenzy = 0;
     document.body.classList.remove("frenzy-mode");
     GC.AudioFX.jackpot();
   }
 
+  function countSymbol(g, key) {
+    let n = 0;
+    g.forEach((col) =>
+      col.forEach((s) => {
+        if (s === key) n += 1;
+      })
+    );
+    return n;
+  }
+
+  function frenzyComboHit(m, g) {
+    if (countSymbol(g, m.wild) >= 3) return "3+ Wilds";
+    if (m.scatter && countSymbol(g, m.scatter) >= 3) return "3+ Scatters";
+    if (m.signature && countSymbol(g, m.signature) >= 3) return "3+ signature symbols";
+    return "";
+  }
+
   function updateFrenzy(m, result) {
     if (frenzyActive) return;
-    spinsTowardFrenzy += 1;
-    frenzyMeter = Math.min(100, frenzyMeter + 14 + (result.total ? 7 : 0));
-    const nearMiss = result.scatter === 2 || (result.wins.length === 0 && Math.random() < 0.18);
-    if (result.total >= bet * 20 && Math.random() < 0.4) frenzyMeter = 100;
-    else if (nearMiss && Math.random() < 0.28) frenzyMeter = Math.min(100, frenzyMeter + 18);
-    if (spinsTowardFrenzy >= 8) frenzyMeter = 100;
-    if (frenzyMeter >= 100) startFrenzy();
+    const combo = frenzyComboHit(m, grid);
+    if (combo) {
+      lastFrenzyReason = combo;
+      startFrenzy();
+      return;
+    }
+    if (result.total > 0 && Math.random() < 0.055) {
+      lastFrenzyReason = "Random Surprise Trigger";
+      startFrenzy();
+    }
   }
 
   function jackpotAmount(m) {
@@ -480,12 +506,9 @@
       "</strong></span><span>" +
       feature +
       "</span></div>" +
-      '<div class="frenzy-meter"><span style="width:' +
-      Math.round(frenzyMeter) +
-      '%"></span></div>' +
-      '<div class="frenzy-meter-label"><span>Frenzy Meter</span><span>' +
-      Math.round(frenzyMeter) +
-      "%</span></div></div></div>"
+      '<div class="frenzy-trigger"><strong>Frenzy Trigger:</strong> ' +
+      (m.frenzyCombo || "3+ Wilds") +
+      '<span class="surprise-badge">Random Surprise Trigger</span></div></div></div>'
     );
   }
 
@@ -571,7 +594,9 @@
       rows +
       "</table><p class='small muted'>" +
       m.lines.length +
-      " paylines. Wins pay left to right.</p><button class='btn gold block' id='close-modal' type='button'>Close</button>"
+      " paylines. Wins pay left to right.</p><p class='small'>Red Screen Frenzy triggers on <strong>" +
+      (m.frenzyCombo || "3+ Wilds") +
+      "</strong>, or as a rare Random Surprise on a winning spin. Frenzy awards 5 free spins at 3x with boosted wilds.</p><button class='btn gold block' id='close-modal' type='button'>Close</button>"
     );
   }
 
@@ -600,12 +625,11 @@
         tombBonus = 0;
         sticky = {};
         streak = 0;
-        frenzyMeter = 0;
         frenzyActive = false;
         frenzyLeft = 0;
         frenzyTotal = 0;
         frenzyBanner = "";
-        spinsTowardFrenzy = 0;
+        lastFrenzyReason = "";
         document.body.classList.remove("frenzy-mode");
         message = m.name + " ready.";
         render();
@@ -721,7 +745,7 @@
       current = id;
       render();
     },
-    _state: () => ({ frenzyActive, frenzyMeter, frenzyLeft, frenzyTotal, spinning }),
+    _state: () => ({ frenzyActive, frenzyLeft, frenzyTotal, spinning, lastFrenzyReason }),
     _forceFrenzy: () => {
       startFrenzy();
       render();

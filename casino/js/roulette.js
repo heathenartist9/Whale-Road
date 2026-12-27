@@ -106,6 +106,7 @@
       return "sp-" + a + "-" + b;
     }
     if (kind === "Corner") return "c-" + Math.min.apply(null, numbers);
+    if (kind === "Street") return "st-" + Math.min.apply(null, numbers);
     return "out-" + kind;
   }
 
@@ -119,7 +120,7 @@
     winNumShown = null;
     bets.push({ kind, numbers: numbers.slice(), payout, amount: chip, denom: chip, spot: spotKey(kind, numbers, spot) });
     GC.AudioFX.chip();
-    callout = kind + " " + numbers.join("-") + " · " + GC.money(chip);
+    callout = kind + " " + numbers.join(" · ") + " (" + payout + ":1) — " + GC.money(chip);
     render(true);
   }
 
@@ -191,26 +192,7 @@
 
   function onNumber(n) {
     if (spinning) return;
-    if (mode === "straight") {
-      place("Straight", [n], 35);
-      return;
-    }
-    pending.push(n);
-    if (mode === "split") {
-      if (pending.length === 2) {
-        if (adjacent(pending[0], pending[1]) && pending[0] !== pending[1]) place("Split", pending.slice(), 17);
-        else GC.toast("Pick two adjacent numbers.");
-        pending = [];
-      } else GC.toast("Tap the second split number.");
-    } else if (mode === "corner") {
-      if (pending.length === 1) {
-        const a = pending[0];
-        if (a >= 1 && a <= 32 && a % 3 !== 0) {
-          place("Corner", [a, a + 1, a + 3, a + 4], 8);
-        } else GC.toast("Tap the lowest number of a corner.");
-        pending = [];
-      }
-    }
+    place("Straight", [n], 35);
   }
 
   function settle(winNum) {
@@ -325,21 +307,15 @@
         "</div>" +
         '<div class="banner">' +
         callout +
-        "</div>" +
-        '<div class="mode-row">' +
-        '<button class="btn' +
-        (mode === "straight" ? " gold" : "") +
-        '" data-mode="straight" type="button">Straight</button>' +
-        '<button class="btn' +
-        (mode === "split" ? " gold" : "") +
-        '" data-mode="split" type="button">Split</button>' +
-        '<button class="btn' +
-        (mode === "corner" ? " gold" : "") +
-        '" data-mode="corner" type="button">Corner</button></div>' +
+        '</div><div class="center"><span class="status-pill" id="rt-status">' +
+        callout +
+        "</span></div>" +
+        '<div class="rt-board" id="rt-board">' +
         '<div class="rt-zero">' +
         numBtn(0) +
         "</div>" +
         '<div class="rt-grid" id="rt-grid"></div>' +
+        '<div class="rt-hotspots" id="rt-hotspots"></div></div>' +
         '<div class="out-row">' +
         '<button class="zone" data-out="d1" type="button"><span class="lbl">1st 12</span><span class="sub">2:1</span></button>' +
         '<button class="zone" data-out="d2" type="button"><span class="lbl">2nd 12</span><span class="sub">2:1</span></button>' +
@@ -393,6 +369,8 @@
     } else {
       const ban = root.querySelector(".banner");
       if (ban) ban.textContent = callout;
+      const pill = root.querySelector("#rt-status");
+      if (pill) pill.textContent = callout;
       const hist = root.querySelector(".history");
       if (hist) hist.innerHTML = history.map((n) => '<span class="hist-pill ' + colorOf(n) + '">' + n + "</span>").join("");
     }
@@ -400,8 +378,72 @@
     canvas = root.querySelector("#roulette-canvas");
     ctx = canvas ? canvas.getContext("2d") : null;
     resizeCanvas();
+    layoutHotspots();
     paintChips();
     bind();
+  }
+
+  function layoutHotspots() {
+    const board = root.querySelector("#rt-board");
+    const layer = root.querySelector("#rt-hotspots");
+    if (!board || !layer) return;
+    const br = board.getBoundingClientRect();
+    function center(n) {
+      const el = root.querySelector('[data-num="' + n + '"]');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2 - br.left, y: r.top + r.height / 2 - br.top, right: r.right - br.left };
+    }
+    let html = "";
+    function spot(cls, x, y, attrs, cue) {
+      html +=
+        '<button class="rt-hotspot ' +
+        cls +
+        '" type="button" style="left:' +
+        x +
+        "px;top:" +
+        y +
+        'px" ' +
+        attrs +
+        ">" +
+        cue +
+        "</button>";
+    }
+    for (let n = 1; n <= 36; n++) {
+      const a = center(n);
+      if (!a) continue;
+      if (n % 3 !== 0) {
+        const b = center(n + 1);
+        if (b) spot("split", (a.x + b.x) / 2, a.y, 'data-split="' + n + "-" + (n + 1) + '"', '<span class="cue"></span>');
+      }
+      if (n <= 33) {
+        const b = center(n + 3);
+        if (b) spot("split", a.x, (a.y + b.y) / 2, 'data-split="' + n + "-" + (n + 3) + '"', '<span class="cue"></span>');
+      }
+      if (n <= 32 && n % 3 !== 0) {
+        const b = center(n + 1);
+        const c = center(n + 3);
+        const d = center(n + 4);
+        if (b && c && d) {
+          spot(
+            "corner",
+            (a.x + b.x + c.x + d.x) / 4,
+            (a.y + b.y + c.y + d.y) / 4,
+            'data-corner="' + n + "-" + (n + 1) + "-" + (n + 3) + "-" + (n + 4) + '"',
+            '<span class="cue"></span>'
+          );
+        }
+      }
+      if (n % 3 === 0) {
+        spot("street", Math.min(a.right - 6, br.width - 16), a.y, 'data-street="' + (n - 2) + "-" + (n - 1) + "-" + n + '"', '<span class="cue">ST</span>');
+      }
+    }
+    const z = center(0);
+    [1, 2, 3].forEach((n) => {
+      const a = center(n);
+      if (z && a) spot("split", (z.x + a.x) / 2, (z.y + a.y) / 2, 'data-split="0-' + n + '"', '<span class="cue"></span>');
+    });
+    layer.innerHTML = html;
   }
 
   function aggregate(list) {
@@ -440,6 +482,9 @@
       } else if (key.indexOf("c-") === 0) {
         host = root.querySelector('[data-num="' + key.slice(2) + '"]');
         pos = "edge-corner";
+      } else if (key.indexOf("st-") === 0) {
+        host = root.querySelector('[data-num="' + (Number(key.slice(3)) + 2) + '"]');
+        pos = "edge-split";
       } else if (key.indexOf("out-") === 0) {
         host = root.querySelector('[data-out="' + key.slice(4) + '"]');
       }
@@ -471,11 +516,25 @@
     root.querySelectorAll("[data-num]").forEach((btn) => {
       btn.onclick = () => onNumber(Number(btn.getAttribute("data-num")));
     });
-    root.querySelectorAll("[data-mode]").forEach((btn) => {
-      btn.onclick = () => {
-        mode = btn.getAttribute("data-mode");
-        pending = [];
-        render(false);
+    root.querySelectorAll("[data-split]").forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const nums = btn.getAttribute("data-split").split("-").map(Number);
+        place("Split", nums, 17);
+      };
+    });
+    root.querySelectorAll("[data-corner]").forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const nums = btn.getAttribute("data-corner").split("-").map(Number);
+        place("Corner", nums, 8);
+      };
+    });
+    root.querySelectorAll("[data-street]").forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const nums = btn.getAttribute("data-street").split("-").map(Number);
+        place("Street", nums, 11);
       };
     });
     root.querySelectorAll("[data-out]").forEach((btn) => {
@@ -516,5 +575,5 @@
     root = null;
   }
 
-  global.GCRoulette = { mount, unmount, _spin: spin, WHEEL };
+  global.GCRoulette = { mount, unmount, _spin: spin, WHEEL, _layout: layoutHotspots };
 })(window);

@@ -8,7 +8,9 @@
   let dice = [1, 1];
   let rolling = false;
   let history = [];
-  let callout = "Come-out roll. Pass Line wins on 7 or 11.";
+  let callout = "Come-out roll: Pass Line wins on 7 or 11, loses on 2, 3, or 12. Any other number sets the Point.";
+  let tipHidden = false;
+  let tutStep = 0;
   let lastLayout = null;
   let chipMeta = {};
   let winZones = [];
@@ -342,7 +344,7 @@
       }
       if ([4, 5, 6, 8, 9, 10].indexOf(total) !== -1) {
         point = total;
-        notes.push("Point is " + point);
+        notes.push("Point is " + point + " — roll another " + point + " to win Pass Line, avoid 7!");
       }
     } else {
       if (total === point) {
@@ -389,7 +391,18 @@
     const roundNet = payout - resolvedStake;
     GC.recordPlay("craps", roundNet, Math.max(0, roundNet));
     const hardTxt = d1 === d2 ? "Hard " + total + "! " : "";
-    callout = hardTxt + total + " — " + (notes.length ? notes.join(" · ") : "No decision on remaining bets.") + (roundNet ? "  Net " + (roundNet > 0 ? "+" : "") + GC.money(roundNet) : "");
+    const hint =
+      point === 0
+        ? "Come-out is next: 7 or 11 wins Pass Line, 2/3/12 loses, any other number sets the Point."
+        : "Point is " + point + " — roll another " + point + " to win Pass Line, avoid 7!";
+    callout =
+      hardTxt +
+      total +
+      " — " +
+      (notes.length ? notes.join(" · ") : "No decision on remaining bets.") +
+      (roundNet ? "  Net " + (roundNet > 0 ? "+" : "") + GC.money(roundNet) : "") +
+      " · " +
+      hint;
     if (roundNet > 0) GC.AudioFX.win();
     else if (roundNet < 0) GC.AudioFX.lose();
     rolling = false;
@@ -442,15 +455,92 @@
     );
   }
 
+  const TUTORIAL = [
+    {
+      title: "Two Phases of Craps",
+      body: "Craps has two phases. The <strong>Come-Out Roll</strong> happens while the puck is <strong>OFF</strong>. After a Point is set, the puck turns <strong>ON</strong> and you are in the Point Phase.",
+    },
+    {
+      title: "The Pass Line (Best Starter Bet)",
+      body: "On the come-out, Pass Line <strong>wins on 7 or 11</strong> and <strong>loses on 2, 3, or 12</strong>. Any other roll — 4, 5, 6, 8, 9, or 10 — sets the <strong>Point</strong>.",
+    },
+    {
+      title: "Hitting the Point",
+      body: "Once the Point is ON, roll that same number again <strong>before a 7</strong> to win the Pass Line. If a 7 comes first, that is a <strong>Seven Out</strong> and Pass Line loses.",
+    },
+    {
+      title: "Smart Follow-Up Bets",
+      body: "<strong>Pass Line Odds</strong> pay true odds with zero house edge once the Point is ON. <strong>Place 6 & 8</strong> win when those numbers roll before 7. The <strong>Field</strong> is a one-roll bet on 2, 3, 4, 9, 10, 11, or 12.",
+    },
+    {
+      title: "Quick Felt Cheat Sheet",
+      body:
+        "<ul class='cheat'>" +
+        "<li>Pass Line: even money with the shooter.</li>" +
+        "<li>Don't Pass: against the shooter, 12 is a push.</li>" +
+        "<li>Come / Don't Come: a new Pass or Don't after the Point is ON.</li>" +
+        "<li>Pass Odds: true odds behind a Pass Line bet.</li>" +
+        "<li>Field: one-roll 2, 3, 4, 9, 10, 11, 12.</li>" +
+        "<li>Place 4–10: that number before 7.</li>" +
+        "<li>Any 7 / Any Craps / Hardways: one-roll or hard-pair props.</li>" +
+        "</ul>",
+    },
+  ];
+
+  function openTutorial(step) {
+    tutStep = step || 0;
+    const page = TUTORIAL[tutStep];
+    GC.openModal(
+      "<h2>How to Play Craps</h2>" +
+        "<p class='muted small'>Step " +
+        (tutStep + 1) +
+        " of 5</p>" +
+        "<h3>" +
+        page.title +
+        "</h3><div>" +
+        page.body +
+        "</div>" +
+        '<div class="tut-nav">' +
+        '<button class="btn" id="tut-prev" type="button"' +
+        (tutStep === 0 ? " disabled" : "") +
+        ">Back</button>" +
+        (tutStep < 4
+          ? '<button class="btn gold" id="tut-next" type="button">Next</button>'
+          : '<button class="btn gold" id="tut-start" type="button">Start Playing</button>') +
+        "</div>"
+    );
+    const prev = document.getElementById("tut-prev");
+    const next = document.getElementById("tut-next");
+    const start = document.getElementById("tut-start");
+    if (prev) prev.onclick = () => openTutorial(tutStep - 1);
+    if (next) next.onclick = () => openTutorial(tutStep + 1);
+    if (start)
+      start.onclick = () => {
+        tipHidden = true;
+        try {
+          localStorage.setItem("grand-casino-craps-tip", "1");
+        } catch (err) {}
+        GC.closeModal();
+        render();
+      };
+  }
+
   function render() {
     if (!root) return;
+    try {
+      if (localStorage.getItem("grand-casino-craps-tip") === "1") tipHidden = true;
+    } catch (err) {}
     const puck =
       point === 0
         ? '<span class="puck off">OFF</span>'
         : '<span class="puck on">ON ' + point + "</span>";
     root.innerHTML =
+      (!tipHidden
+        ? '<div class="tip-bar"><span>New to Craps? Tap How to Play for a quick guide</span><button class="btn" id="cr-tip-x" type="button">Dismiss</button></div>'
+        : "") +
       '<div class="felt">' +
       '<div class="row" style="justify-content:space-between;align-items:center"><strong>Craps</strong>' +
+      '<button class="btn" id="cr-howto" type="button">How to Play</button>' +
       puck +
       "</div>" +
       '<div class="history">' +
@@ -532,6 +622,14 @@
     bind("#cr-clear", clearBets);
     bind("#cr-rebet", rebet);
     bind("#cr-roll", roll);
+    bind("#cr-howto", () => openTutorial(0));
+    bind("#cr-tip-x", () => {
+      tipHidden = true;
+      try {
+        localStorage.setItem("grand-casino-craps-tip", "1");
+      } catch (err) {}
+      render();
+    });
   }
 
   function mount(el) {
@@ -542,5 +640,5 @@
     root = null;
   }
 
-  global.GCCraps = { mount, unmount, _roll: roll, _bets: () => bets };
+  global.GCCraps = { mount, unmount, _roll: roll, _bets: () => bets, _tutorial: openTutorial };
 })(window);
