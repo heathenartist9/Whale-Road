@@ -1,0 +1,125 @@
+{
+  "dealers": [
+    {
+      "id": "dealer_1",
+      "name": "Elena Vance",
+      "frames": {
+        "deal": "dealer_1_deal.webp",
+        "happy": "dealer_1_happy.webp",
+        "bust": "dealer_1_bust.webp"
+      }
+    },
+    {
+      "id": "dealer_2",
+      "name": "Marcus Cole",
+      "frames": {
+        "deal": "dealer_2_deal.webp",
+        "happy": "dealer_2_happy.webp",
+        "bust": "dealer_2_bust.webp"
+      }
+    },
+    {
+      "id": "dealer_3",
+      "name": "Sora Takahashi",
+      "frames": {
+        "deal": "dealer_3_deal.webp",
+        "happy": "dealer_3_happy.webp",
+        "bust": "dealer_3_bust.webp"
+      }
+    },
+    {
+      "id": "dealer_4",
+      "name": "Victor Alvarez",
+      "frames": {
+        "deal": "dealer_4_deal.webp",
+        "happy": "dealer_4_happy.webp",
+        "bust": "dealer_4_bust.webp"
+      }
+    },
+    {
+      "id": "dealer_5",
+      "name": "Claire Beaumont",
+      "frames": {
+        "deal": "dealer_5_deal.webp",
+        "happy": "dealer_5_happy.webp",
+        "bust": "dealer_5_bust.webp"
+      }
+    },
+    {
+      "id": "dealer_6",
+      "name": "Arthur Sterling",
+      "frames": {
+        "deal": "dealer_6_deal.webp",
+        "happy": "dealer_6_happy.webp",
+        "bust": "dealer_6_bust.webp"
+      }
+    }
+  ],
+  "players": [
+    {
+      "id": "player_1",
+      "name": "Mara Chen",
+      "frames": {
+        "win": "player_1_win.webp",
+        "lose": "player_1_lose.webp"
+      }
+    },
+    {
+      "id": "player_2",
+      "name": "Rico Valdez",
+      "frames": {
+        "win": "player_2_win.webp",
+        "lose": "player_2_lose.webp"
+      }
+    },
+    {
+      "id": "player_3",
+      "name": "Lucky Lou",
+      "frames": {
+        "win": "player_3_win.webp",
+        "lose": "player_3_lose.webp"
+      }
+    },
+    {
+      "id": "player_4",
+      "name": "Vera Knox",
+      "frames": {
+        "win": "player_4_win.webp",
+        "lose": "player_4_lose.webp"
+      }
+    },
+    {
+      "id": "player_5",
+      "name": "Viktor Lind",
+      "frames": {
+        "win": "player_5_win.webp",
+        "lose": "player_5_lose.webp"
+      }
+    },
+    {
+      "id": "player_6",
+      "name": "Jolene Brooks",
+      "frames": {
+        "win": "player_6_win.webp",
+        "lose": "player_6_lose.webp"
+      }
+    },
+    {
+      "id": "player_7",
+      "name": "Danny Cruz",
+      "frames": {
+        "win": "player_7_win.webp",
+        "lose": "player_7_lose.webp"
+      }
+    },
+    {
+      "id": "player_8",
+      "name": "Evelyn Vance",
+      "frames": {
+        "win": "player_8_win.webp",
+        "lose": "player_8_lose.webp"
+      }
+    }
+  ],
+  "note": "Dealer frames (deal, happy, bust) and player frames (win, lose). Dealer WebPs are 512x512; player WebPs are 384x384, quality 82."
+}

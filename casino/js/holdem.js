@@ -552,6 +552,7 @@
     }
     lastStake = stakeIdx;
     const players = freshPlayers(stake.buyin, pickTable());
+    preloadPlayers(players);
     const hero = players[0];
     GC.setBankroll(GC.state.bankroll - hero.stack);
     game = {
@@ -606,6 +607,52 @@
     return GC.evaluateHoldem(cards).name;
   }
 
+  function playerPose(p) {
+    if (p.react === "win" || p.react === "raise") return "win";
+    if (p.react === "lose" || p.react === "fold" || p.folded) return "lose";
+    return "idle";
+  }
+
+  function playerFrameHTML(p) {
+    if (!p.face) return "";
+    const id = p.face.replace(".webp", "");
+    const pose = playerPose(p);
+    const frames = [
+      ["idle", p.face],
+      ["win", id + "_win.webp"],
+      ["lose", id + "_lose.webp"],
+    ];
+    return (
+      '<div class="portrait-frame player-frame" data-pose="' +
+      pose +
+      '">' +
+      frames
+        .map(
+          (fr) =>
+            '<img class="pose' +
+            (pose === fr[0] ? " on" : "") +
+            '" src="./art/portraits/' +
+            fr[1] +
+            '" alt="' +
+            (fr[0] === "idle" ? p.name : "") +
+            '">'
+        )
+        .join("") +
+      "</div>"
+    );
+  }
+
+  function preloadPlayers(players) {
+    players.forEach((p) => {
+      if (!p.face) return;
+      const id = p.face.replace(".webp", "");
+      [p.face, id + "_win.webp", id + "_lose.webp"].forEach((f) => {
+        const img = new Image();
+        img.src = "./art/portraits/" + f;
+      });
+    });
+  }
+
   function seatHTML(p, g) {
     const isTurn = g.phase === "betting" && g.toAct === p.id;
     const react = isTurn ? "react-think" : p.react ? "react-" + p.react : "";
@@ -622,15 +669,16 @@
       (p.folded ? " folded" : "") +
       (react ? " " + react : "") +
       '"><div class="seat-face">' +
-      (p.quip ? '<div class="quip-pill">' + p.quip + "</div>" : "") +
-      (p.face ? '<img src="./art/portraits/' + p.face + '" alt="' + p.name + '">' : "") +
+      playerFrameHTML(p) +
       '<span class="name">' +
       p.name +
       " " +
       d +
       '</span><span class="stack">' +
       GC.money(p.stack) +
-      "</span></div><div class=\"cards\">" +
+      "</span>" +
+      (p.quip ? '<div class="quip-pill">' + p.quip + "</div>" : "") +
+      "</div><div class=\"cards\">" +
       hole +
       '</div><div class="bet-tag">' +
       (p.lastAction ? '<span class="action-badge">' + p.lastAction + "</span>" : p.bet ? "Bet " + GC.money(p.bet) : "&nbsp;") +

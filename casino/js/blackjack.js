@@ -26,23 +26,68 @@
   ];
   let dealerIdx = Math.floor(Math.random() * DEALERS.length);
   let dealerMotion = "";
+  let dealerPose = "idle";
   let dealerQuip = "";
   let dealTimer = null;
 
+  function dealerId() {
+    return DEALERS[dealerIdx].file.replace(".webp", "");
+  }
+
+  function preloadDealer() {
+    const id = dealerId();
+    [id + ".webp", id + "_deal.webp", id + "_happy.webp", id + "_bust.webp"].forEach((f) => {
+      const img = new Image();
+      img.src = "./art/portraits/" + f;
+    });
+  }
+
   function markDeal() {
     dealerMotion = "dealer-deal";
+    dealerPose = "deal";
     clearTimeout(dealTimer);
     dealTimer = setTimeout(() => {
-      if (dealerMotion === "dealer-deal") {
+      if (dealerPose === "deal") {
+        dealerPose = "idle";
         dealerMotion = "";
         if (root) render();
       }
-    }, 420);
+    }, 600);
   }
 
   function setDealerReact(kind, quip) {
     dealerMotion = kind;
     dealerQuip = quip;
+    dealerPose = kind === "react-bust" ? "bust" : "happy";
+    clearTimeout(dealTimer);
+  }
+
+  function dealerFrameHTML(pit) {
+    const id = pit.file.replace(".webp", "");
+    const frames = [
+      ["idle", pit.file],
+      ["deal", id + "_deal.webp"],
+      ["happy", id + "_happy.webp"],
+      ["bust", id + "_bust.webp"],
+    ];
+    return (
+      '<div class="portrait-frame dealer-frame" data-pose="' +
+      dealerPose +
+      '">' +
+      frames
+        .map(
+          (fr) =>
+            '<img class="pose' +
+            (dealerPose === fr[0] ? " on" : "") +
+            '" src="./art/portraits/' +
+            fr[1] +
+            '" alt="' +
+            (fr[0] === "idle" ? pit.name : "") +
+            '">'
+        )
+        .join("") +
+      "</div>"
+    );
   }
 
   function pickQuip(list) {
@@ -56,6 +101,9 @@
       while (next === dealerIdx) next = Math.floor(Math.random() * DEALERS.length);
     }
     dealerIdx = next;
+    dealerPose = "idle";
+    dealerQuip = "";
+    preloadDealer();
   }
 
   function ensureShoe() {
@@ -151,6 +199,7 @@
     banner = "";
     bannerCls = "";
     dealerQuip = "";
+    dealerPose = "deal";
     if (dealer[0].r === 1) {
       phase = "insurance";
       message = "Dealer shows an Ace. Insurance?";
@@ -364,6 +413,7 @@
     insuranceBet = 0;
     banner = "";
     dealerMotion = "";
+    dealerPose = "idle";
     dealerQuip = "";
     message = "Place your bet.";
     render();
@@ -384,15 +434,13 @@
       '<button class="btn" id="bj-new-dealer" type="button">New Dealer</button></div>' +
       '<div class="bj-dealer' +
       (dealerMotion ? " " + dealerMotion : "") +
-      '"><img src="./art/portraits/' +
-      pit.file +
-      '" alt="' +
-      pit.name +
       '">' +
-      (dealerQuip ? '<div class="quip-pill">' + dealerQuip + "</div>" : "") +
+      dealerFrameHTML(pit) +
       '<div class="nameplate">' +
       pit.name +
-      " · Dealer</div></div>" +
+      " · Dealer</div>" +
+      (dealerQuip ? '<div class="quip-pill">' + dealerQuip + "</div>" : "") +
+      "</div>" +
       '<div class="cards">' +
       dShow +
       "</div>" +
@@ -477,6 +525,8 @@
   function mount(el) {
     root = el;
     dealerIdx = Math.floor(Math.random() * DEALERS.length);
+    dealerPose = "idle";
+    preloadDealer();
     ensureShoe();
     render();
   }
@@ -484,5 +534,5 @@
     root = null;
   }
 
-  global.GCBlackjack = { mount, unmount, _deal: deal, _hit: hit, _stand: stand, _state: () => ({ phase, bet, chip, dealer: DEALERS[dealerIdx].name, motion: dealerMotion, quip: dealerQuip }) };
+  global.GCBlackjack = { mount, unmount, _deal: deal, _hit: hit, _stand: stand, _state: () => ({ phase, bet, chip, dealer: DEALERS[dealerIdx].name, motion: dealerMotion, pose: dealerPose, quip: dealerQuip }) };
 })(window);
