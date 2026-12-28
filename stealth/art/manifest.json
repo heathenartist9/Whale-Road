@@ -1,0 +1,82 @@
+[
+  {
+    "file": "title.webp",
+    "description": "Masked assassin crouched on a rooftop above the foggy whale-oil port of Brinehollow at night."
+  },
+  {
+    "file": "level_1_docks.webp",
+    "description": "Rain-slick nighttime whaling docks with crates, a chained whale carcass, and lamp-lit warehouses."
+  },
+  {
+    "file": "level_2_distillery.webp",
+    "description": "Interior of a whale-oil refinery with brass tanks, pipes, catwalks, and glowing amber vats."
+  },
+  {
+    "file": "level_3_tenements.webp",
+    "description": "Plague-quarantined tenement street with boarded windows, rats, and an electric arc-pylon checkpoint."
+  },
+  {
+    "file": "level_4_bathhouse.webp",
+    "description": "Opulent elite bathhouse with marble, steam, velvet, and gaslight."
+  },
+  {
+    "file": "level_5_manor.webp",
+    "description": "Nobleman's manor during a chandelier-lit masked ball."
+  },
+  {
+    "file": "level_6_lighthouse.webp",
+    "description": "Fortified clockwork lighthouse on sea cliffs during a storm."
+  },
+  {
+    "file": "victory_ghost.webp",
+    "description": "The assassin slips away unseen over moonlit rooftops at dawn, the quiet and merciful ending."
+  },
+  {
+    "file": "victory_chaos.webp",
+    "description": "The assassin silhouetted against the burning, rat-swarmed city, the dark and bloody ending."
+  },
+  {
+    "file": "caught.webp",
+    "description": "The assassin surrounded by city-watch guards with swords and pistols in torchlight."
+  },
+  {
+    "file": "target_1.webp",
+    "description": "Harbormaster Silas Vane, a scarred middle-aged man in an oilskin coat with a brass monocle."
+  },
+  {
+    "file": "target_2.webp",
+    "description": "Refinery owner Madam Odile Crane, a sharp older woman with a high collar and soot-stained gloves."
+  },
+  {
+    "file": "target_3.webp",
+    "description": "Watch Captain Bram Holloway, a stern bearded officer in a steel gorget and red-trimmed uniform."
+  },
+  {
+    "file": "target_4.webp",
+    "description": "Brothers Lucan and Petrus Hale, twin decadent aristocrats in silk cravats."
+  },
+  {
+    "file": "target_5.webp",
+    "description": "Lady Evangeline Marrow, a regal noblewoman in an ornate feathered masquerade mask."
+  },
+  {
+    "file": "target_6.webp",
+    "description": "High Inquisitor Thorne, a gaunt zealot in black robes with a brass-lensed mask pushed up."
+  },
+  {
+    "file": "hero.webp",
+    "description": "The protagonist assassin in a dark leather hood and handmade iron-and-bone mask, with violet arcane light on one hand."
+  },
+  {
+    "file": "mentor.webp",
+    "description": "An old one-eyed boatman and informant in a lantern-lit rowboat cabin."
+  },
+  {
+    "file": "guard.webp",
+    "description": "A city watch guard in a dark uniform holding a sword and a whale-oil lantern."
+  },
+  {
+    "file": "void_stranger.webp",
+    "description": "A pale silver-eyed spirit in a misty void of floating broken stone islands, who grants the assassin's powers."
+  }
+]
